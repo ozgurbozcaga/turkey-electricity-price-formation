@@ -109,6 +109,58 @@ function fits(){
  $('mgbars').innerHTML=Object.entries(cnt).sort((a,b)=>b[1]-a[1]).map(([k,v])=>`<div class="bar"><span><span class="sw" style="background:${FM[k]?FM[k].c:'#888'}"></span>${esc(nm(k))}</span><span class="t"><i style="width:${v/N*100}%;background:${FM[k]?FM[k].c:'#888'}"></i></span><span class="v">${v}</span></div>`).join('');
 }
 function flat(){const p=D.ptf.map((v,i)=>cv(v,i));const m=p.reduce((a,b)=>a+b,0)/N;return p.reduce((s,v)=>s+Math.abs(v-m),0)/N}
+
+/* EPİAŞ day-ahead auction: published aggregate offer and bid curves (not plant level) */
+const DG=D.dam.grid,decG=t=>{let a=0;return t.split(',').map(v=>(a+=+v)/100)};/* 10 MW units -> GW */
+const DS=D.dam.s.map(decG),DB=D.dam.d.map(decG);
+const ipg=(ys,p)=>{if(p<=DG[0])return ys[0];for(let j=1;j<DG.length;j++)if(p<=DG[j])return ys[j-1]+(ys[j]-ys[j-1])*(p-DG[j-1])/(DG[j]-DG[j-1]);return ys.at(-1)};
+const modQ=(r,p)=>r.B.reduce((s,b)=>s+(p>=b.c1?b.cap:p<b.c0?0:b.cap*(b.c1===b.c0?1:(p-b.c0)/(b.c1-b.c0))),0);
+function damH(i){
+ const r=res[i],s=DS[i],d=DB[i],cr=D.dam.cross[i],ptf=D.ptf[i];
+ let pc=null;for(let p=0;p<=A.cap;p+=5)if(ipg(s,p)>=ipg(d,p)){pc=p;break}
+ let pm=null;for(let p=0;p<=A.cap;p+=5)if(ipg(s,p)>=ipg(d,p)+1){pm=p;break}
+ let pmod=null;for(let p=0;p<=A.cap;p+=5)if(modQ(r,p)>=r.Qd+1){pmod=p;break}
+ return {s,d,cr,ptf,vol:D.dam.vol[i]/1000,bil:(D.cons[i]-D.dam.vol[i])/1000,pio:D.dam.pio[i]/1000,blk:D.dam.blk[i]/1000,
+  s0:s[0],sPriced:s.at(-1)-s[0],dPriced:d[0]-d.at(-1),
+  upM:pm==null||pc==null?null:pm-pc,upMod:pmod==null?null:Math.max(0,pmod-r.price)}}
+const ds=$('ds');
+function drawDam(){
+ const W=ds.clientWidth,H=ds.clientHeight;if(!W||!H)return;
+ const r=res[cur],h=damH(cur),small=W<520,ml=small?46:60,mr=14,mt=16,mb=36,K=rate(cur);
+ const xmax=Math.ceil(Math.max(h.s.at(-1),h.d[0])*1.04/5)*5;
+ const ytop=A.cap*1.12/K,ystep=nice(ytop/6),ymax=Math.ceil(ytop/ystep)*ystep;
+ const X=v=>ml+Math.max(0,Math.min(v,xmax))/xmax*(W-ml-mr),Y=v=>H-mb-Math.max(0,Math.min(v/K,ymax))/ymax*(H-mt-mb),base=H-mb;
+ let s='';
+ for(let p=0;p<=ymax+1e-9;p+=ystep)s+=`<line x1="${ml}" x2="${W-mr}" y1="${Y(p*K)}" y2="${Y(p*K)}" stroke="rgba(255,255,255,.13)" stroke-dasharray="3 4"/><text x="${ml-6}" y="${Y(p*K)+4}" text-anchor="end">${SYM[CUR]}${f0(p)}</text>`;
+ for(let g=0;g<=xmax;g+=small?10:5)s+=`<text x="${X(g)}" y="${H-mb+18}" text-anchor="middle">${g}</text>`;
+ s+=`<text x="${W-mr}" y="${H-4}" text-anchor="end">GW</text>`;
+ /* what the 0 TL step is made of */
+ const bands=[[0,h.pio,'var(--mint)'],[h.pio,h.pio+h.blk,'var(--yellow)'],[h.pio+h.blk,h.s0,'#8fb7ff']];
+ bands.forEach(([a,z,c])=>{if(z-a>0.02)s+=`<rect x="${X(a)}" y="${base-9}" width="${Math.max(0,X(z)-X(a))}" height="9" fill="${c}" fill-opacity=".85"/>`});
+ /* model merit order moved left by the volume settled outside the auction */
+ const mp=[];for(let p=0;p<=A.cap;p+=25){const q=modQ(r,p)-h.bil;mp.push(`${X(q).toFixed(1)},${Y(p).toFixed(1)}`)}
+ s+=`<path d="M${mp.join('L')}" fill="none" stroke="#8fb7ff" stroke-width="1.6" stroke-dasharray="5 4"/>`;
+ const line=(ys,st,w)=>`<path d="M${ys.map((q,j)=>`${X(q).toFixed(1)},${Y(DG[j]).toFixed(1)}`).join('L')}" fill="none" stroke="${st}" stroke-width="${w}" stroke-linejoin="round"/>`;
+ s+=`<path d="M${X(0)},${Y(0)}L${X(h.s0)},${Y(0)}" stroke="var(--mint)" stroke-width="2.6"/>`+line(h.s,'var(--mint)',2.6)+line(h.d,'var(--dem)',2.2);
+ s+=`<line x1="${ml}" x2="${W-mr}" y1="${Y(A.cap)}" y2="${Y(A.cap)}" stroke="var(--yellow)" stroke-width="1.2" stroke-dasharray="6 5"/>`;
+ if(h.ptf!=null)s+=`<line x1="${ml}" x2="${W-mr}" y1="${Y(h.ptf)}" y2="${Y(h.ptf)}" stroke="var(--obs)" stroke-width="2.2"/><text class="hl" x="${ml+8}" y="${Y(h.ptf)-7}" style="fill:var(--obs)">PTF ${money(h.ptf,cur)}</text>`;
+ const cq=h.cr?h.cr[1]/1000:h.vol;s+=`<circle cx="${X(cq)}" cy="${Y(h.ptf)}" r="6" fill="var(--obs)" stroke="#1f2150" stroke-width="2"/>`;
+ const rt=X(cq)>W-mr-110;s+=`<text class="hl" x="${rt?X(cq)-10:X(cq)+10}" y="${Math.min(base-16,Y(h.ptf)+18)}" text-anchor="${rt?'end':'start'}">cleared ${f1(cq)} GW</text>`;
+ ds.innerHTML=s;
+}
+new ResizeObserver(drawDam).observe(ds);
+function damPanel(){
+ const h=damH(cur),up=v=>v==null?'beyond the cap':`+${money(v,cur)}`;
+ $('dtitle').textContent=`What the market actually bid, ${hl(cur)}`;
+ $('dnote').textContent='EPİAŞ publishes the auction’s offers and bids as one aggregate curve each, not plant by plant. The coloured strip shows what the zero-price step is made of. The dashed line is the model’s merit order, moved left by the consumption settled outside the auction, so the two can be compared.';
+ $('leg3').innerHTML=`<span><span class="lk" style="border-color:var(--mint)"></span>Offers (supply)</span><span><span class="lk" style="border-color:var(--dem)"></span>Bids (demand)</span><span><span class="lk" style="border-color:#8fb7ff;border-top-style:dashed"></span>Model merit order, shifted</span><span><span class="sw" style="background:var(--mint)"></span>Offered at any price</span><span><span class="sw" style="background:var(--yellow)"></span>Accepted block offers</span><span><span class="lk" style="border-color:var(--obs)"></span><b>PTF</b></span>`;
+ const rows=[['Cleared in the auction',`${f1(h.vol)} GW`],['Consumption settled outside it (bilateral contracts)',`${f1(h.bil)} GW`],['Offered at any price',`${f1(h.pio)} GW`],['Accepted block offers, shown at 0',`${f1(h.blk)} GW`],['Offers with a price, 0 to cap',`${f1(h.sPriced)} GW`],['Bids with a price, 0 to cap',`${f1(h.dPriced)} GW`],['Price rise for 1 GW more demand: market',up(h.upM)],['Same, in the model',up(h.upMod)]];
+ $('dmtab').tBodies[0].innerHTML=rows.map(([a,b])=>`<tr><td>${a}</td><td class="n">${b}</td></tr>`).join('');
+ const ok=h.cr!=null;
+ $('dfind').textContent=(ok?`The published curves cross at ${money(h.cr[0],cur)}, against a PTF of ${money(h.ptf,cur)}. `:`Bids at the cap exceeded every offer, so the curves never cross and PTF settled at the cap. `)+`Only ${f1(h.sPriced)} GW of offers carried a price this hour, so the auction is steep at the margin. Across the week, 1 GW more demand would have lifted PTF by a median ${money(DAMW.m,cur)} in the real curves, against ${money(DAMW.mod,cur)} in the model, whose merit order treats every available plant as offering at cost.`;
+}
+let DAMW={m:0,mod:0};
+function damWeek(){const a=[],b=[];for(let i=0;i<N;i++){const h=damH(i);if(h.upM!=null)a.push(h.upM);if(h.upMod!=null)b.push(h.upMod)}const md=x=>{x.sort((p,q)=>p-q);return x[x.length>>1]||0};DAMW={m:md(a),mod:md(b)}}
 const ws=$('ws');let wsGeo=null;
 function drawWeek(){
  const W=ws.clientWidth,H=ws.clientHeight;if(!W||!H)return;
@@ -179,10 +231,10 @@ function render(){
  $('hr').value=cur;$('hlbl').textContent=hl(cur);
  [...$('days').children].forEach((b,j)=>b.setAttribute('aria-pressed',j===Math.floor(cur/24)));
  $('ctitle').textContent=`Supply and demand, ${hl(cur)}`;
- kpis();bars();links();drawCurve();drawWeek();
+ kpis();bars();links();drawCurve();drawWeek();damPanel();drawDam();
 }
 function go(i){cur=Math.max(0,Math.min(N-1,i));render()}
-function refresh(){res=ALL(A);headline();fits();render()}
+function refresh(){res=ALL(A);damWeek();headline();fits();render()}
 $('hr').addEventListener('input',e=>go(+e.target.value));
 $('prev').addEventListener('click',()=>go(cur-1));$('next').addEventListener('click',()=>go(cur+1));
 const IPLAY='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13a1 1 0 0 0 1.5.86l10.4-6.5a1 1 0 0 0 0-1.72L9.5 4.64A1 1 0 0 0 8 5.5z"/></svg>',IPAUSE='<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="5" width="4.2" height="14" rx="1.2"/><rect x="13.8" y="5" width="4.2" height="14" rx="1.2"/></svg>';const setPlay=on=>{const b=$('play');b.innerHTML=on?IPAUSE:IPLAY;b.setAttribute('aria-label',on?'Pause':'Play');b.title=on?'Pause':'Play';b.setAttribute('aria-pressed',on)};

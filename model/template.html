@@ -109,8 +109,8 @@ a{color:var(--mint)}
 <body>
 <div class="app">
 <nav class="side" aria-label="Sections">
- <div class="brand">TÜRKİYE PRICE MONITOR<small>Dec 2026 · v1</small></div>
- <div class="nav"><a href="#s-curve" data-s="curve" aria-current="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 20h18M5 16l4-5 4 3 6-8"/></svg>Merit order</a><a href="#s-week" data-s="week"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="17" rx="2"/><path d="M3 9h18M8 2v4M16 2v4"/></svg>The week</a><a href="#s-links" data-s="links"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16M14 6l6 6-6 6M10 18l-6-6 6-6"/></svg>Neighbours</a><a href="#s-fit" data-s="fit"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>Model fit</a><a href="#s-assume" data-s="assume"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M5 19l2-2M17 7l2-2"/></svg>Inputs</a><a href="#s-method" data-s="method"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3h10l4 4v14H5z"/><path d="M9 11h6M9 15h6"/></svg>Method</a></div>
+ <div class="brand">TÜRKİYE PRICE MONITOR<small>Dec 2026 · v2</small></div>
+ <div class="nav"><a href="#s-curve" data-s="curve" aria-current="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 20h18M5 16l4-5 4 3 6-8"/></svg>Merit order</a><a href="#s-dam" data-s="dam"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 20h18M4 17h4v-4h4v-4h4V5h4"/></svg>Market bids</a><a href="#s-week" data-s="week"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="17" rx="2"/><path d="M3 9h18M8 2v4M16 2v4"/></svg>The week</a><a href="#s-links" data-s="links"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16M14 6l6 6-6 6M10 18l-6-6 6-6"/></svg>Neighbours</a><a href="#s-fit" data-s="fit"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>Model fit</a><a href="#s-assume" data-s="assume"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M5 19l2-2M17 7l2-2"/></svg>Inputs</a><a href="#s-method" data-s="method"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3h10l4 4v14H5z"/><path d="M9 11h6M9 15h6"/></svg>Method</a></div>
  <div class="foot">Türkiye, 1 to 7 December 2026, hourly (TRT, UTC+3).<br>Data: EPİAŞ, BOTAŞ, TCMB, Energy-Charts.<br><a href="https://github.com/ozgurbozcaga/turkey-electricity-price-formation">Code and data on GitHub</a></div>
 </nav>
 <div class="main">
@@ -152,6 +152,20 @@ a{color:var(--mint)}
   <p class="note" id="barnote">Real-time output this hour, GW.</p>
   <div class="bars" id="bars"></div>
   <p class="note" id="gapnote" style="margin-top:12px"></p>
+ </div>
+</section>
+
+<section class="grid" id="s-dam">
+ <div class="panel">
+  <h2 id="dtitle">What the market actually bid</h2>
+  <p class="note" id="dnote"></p>
+  <div class="fig" id="dfig"><svg id="ds" role="img" aria-label="EPİAŞ day-ahead market aggregate offer and bid curves for the selected hour, with the model's merit order"></svg></div>
+  <div class="legend" id="leg3"></div>
+ </div>
+ <div class="panel">
+  <h2>This hour in the day-ahead auction</h2>
+  <div class="scroll"><table id="dmtab"><tbody></tbody></table></div>
+  <p class="note" style="margin-top:12px" id="dfind"></p>
  </div>
 </section>
 
@@ -205,7 +219,15 @@ a{color:var(--mint)}
    <li>Using KGÜP rather than real-time output helps the most: error falls from 378 to 330. Treating dam hydro as a price-setter with a water value, rather than a price-taker, takes it from 338 to 325.</li>
    <li>The two regimes are clear. When gas ran above 6 GW (60 hours, mostly weekday peaks) PTF averaged 3,596 TL, close to gas cost. Otherwise it averaged 2,584, with imported coal and dam hydro setting the price.</li>
    <li>The largest misses are early on Monday 7 December. After a mild, windy Sunday, PTF fell to 350 to 600 TL at 02:00 to 05:00 while coal still ran at its minimum. The model has no minimum-stable-generation constraints, so it cannot price that surplus.</li>
+   <li>The real auction is far steeper at the margin than the model. In the published curves, 1 GW more demand would have lifted PTF by a median of about 490 TL; in the model, by about 30 TL. Only 6 to 10 GW of offers carry a price at all: most supply is offered at any price or arrives as accepted block orders, and bilateral contracts take 11 to 22 GW out of the auction. That is why the model's smooth cost stack misses the sharpest swings.</li>
    <li>SMF, the balancing price, ran about 350 TL above PTF on average and is noisier. The model is built for the day-ahead market.</li>
+  </ul>
+  <h3>Data used, and what is not public</h3>
+  <ul>
+   <li><b>Plant-level day-ahead bids are not published.</b> EPİAŞ treats each participant's offers as confidential and the Transparency Platform has no endpoint for them. What it does publish, and what this page now uses, is the hourly aggregate offer and bid curve of the whole auction (all 168 hours), plus matched block orders, price-independent volumes and flexible orders.</li>
+   <li>The published curves reproduce PTF: their crossing lands within 21 TL/MWh of PTF on average (the curves are stored on a 50 TL grid). In the other two hours, Fri 4 Dec 17:00 and Mon 7 Dec 17:00, bids at the 4,500 TL cap exceeded every offer (by about 0.1 and 0.8 GW), so the curves never cross: PTF settled at the cap and the excess bids were cut back.</li>
+   <li>The auction is a residual market. It cleared 21 to 35 GW against 32 to 56 GW of consumption: the rest is covered by bilateral contracts that never enter it. Matched block orders (3 to 15 GW) appear in the published curve as if offered at 0 TL, so the curve shows less price-responsive supply than really bid. Rejected blocks are not published.</li>
+   <li>Also used: hourly PTF and SMF, real-time consumption and generation by fuel, the final day-ahead production plan (KGÜP) and available capacity (EAK) by fuel, cross-border capacity and allocations for Bulgaria and Greece, the spot gas reference price (EPİAŞ); the gas tariff (BOTAŞ); exchange rates (TCMB); Bulgarian and Greek day-ahead prices (Energy-Charts). EPİAŞ also publishes KGÜP and output plant by plant, which would size units more precisely, but not their efficiencies or fuel contracts, so fleet totals by fuel are used.</li>
   </ul>
   <h3>Limits and guesses</h3>
   <ul>

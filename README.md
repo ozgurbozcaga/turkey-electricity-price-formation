@@ -9,6 +9,7 @@ Open `docs/index.html` in a browser. It is a single self-contained file with the
 - The default model explains hourly PTF within **325 TL/MWh on average (about €6)**, with a correlation of 0.84. A flat line at the weekly mean (2,946 TL) scores 604. Fitted on six days and scored on the seventh, for every day, the error is 347.
 - Gas set the modelled price in 63 hours, dam hydro (scheduled or spare) in 63, and imported coal in 42. When gas ran above 6 GW, PTF averaged 3,596 TL, close to the cost of a gas plant on the BOTAŞ tariff. Otherwise it averaged 2,584.
 - **Neighbouring markets do not set the Turkish price, unlike in the UK.** Bulgaria and Greece links are about 650 MW in and 500 MW out, against 32 to 56 GW of demand. Net exports averaged 464 MW, 1.1% of consumption. Bulgarian (€363) and Greek (€262) day-ahead prices sat far above PTF (€53) all week. Letting the links trade on price moves the error from 330 to 325 TL. In the UK model the same change halved the error.
+- **The real day-ahead auction is far steeper at the margin than a cost-based merit order.** EPİAŞ's published aggregate curves show only 6 to 10 GW of offers with a price; the rest is offered at any price or arrives as accepted block orders, and bilateral contracts keep 11 to 22 GW of consumption out of the auction. In the published curves, 1 GW more demand would have lifted PTF by a median of about 490 TL; in the model, by about 30 TL.
 
 | Version | MAE vs PTF (TL) | r | MAE vs SMF (TL) | r |
 |---|---:|---:|---:|---:|
@@ -33,6 +34,9 @@ The figures come from `node scripts/fit.js`. Run `node scripts/calibrate.js` for
 
 ## Data sources
 
+**Plant-level day-ahead bids are not public.** EPİAŞ treats each participant's offers as confidential, and the Transparency Platform has no endpoint for them. It does publish the hourly aggregate offer and bid curve of the whole auction, which this repo now includes for all 168 hours (`markets/dam/data/supply-demand`, stored in `data/raw/epias_dam_supply_demand_curves.json`). The crossing of those curves lands within 21 TL of PTF on average; in the two remaining hours bids at the 4,500 TL cap exceeded every offer. Matched block orders, price-independent offers and bids, and flexible orders are in `data/raw/epias_dam_volumes.json`. Matched blocks appear in the published curve at 0 TL, and rejected blocks are not published, so the curve understates how much supply really bid a price.
+
+
 | Input | Source |
 |---|---|
 | PTF (day-ahead MCP), SMF | EPİAŞ Transparency, `electricity-service/v1/markets/dam/data/mcp`, `markets/bpm/data/system-marginal-price` |
@@ -41,6 +45,8 @@ The figures come from `node scripts/fit.js`. Run `node scripts/calibrate.js` for
 | EAK (available installed capacity) | `generation/data/aic`, region TR1 |
 | Consumption | `consumption/data/realtime-consumption` |
 | Line capacities, cross-border capacity auctions | `transmission/data/line-capacities`, `transmission/data/capacity-demand` |
+| Day-ahead aggregate offer and bid curves (hourly) | `markets/dam/data/supply-demand` (one call per hour) |
+| Matched volume, block orders, price-independent offers and bids | `markets/dam/data/clearing-quantity`, `amount-of-block-buying`, `amount-of-block-selling`, `price-independent-bid`, `price-independent-offer` |
 | Spot gas reference price (GRF) | `natural-gas-service/v1/markets/sgp/data/daily-reference-price` (context: 25,675 to 27,685 TL per 1,000 Sm³) |
 | Gas tariff for power plants | BOTAŞ tariff from 4 April 2026, unchanged in December 2026 |
 | EUR/TRY, USD/TRY | TCMB indicative rates (forex selling) |
@@ -78,6 +84,8 @@ data/raw/                               inputs as pulled
 data/processed/hourly_2026-12-01_07.json  hourly inputs used by the model
 scripts/build_data.py                   raw -> processed
 scripts/build_html.py                   processed + model + app + template -> docs/index.html
+scripts/build_dam_curves.py             decode the day-ahead curve dump into JSON
+scripts/compare_dam_curves.js           compare the model's merit order with the published auction curves
 scripts/fit.js                          fit statistics
 scripts/calibrate.js                    grid search and leave-one-day-out validation
 scripts/fetch_epias.mjs                 pull EPİAŞ inputs for another week with your account
