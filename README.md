@@ -14,6 +14,7 @@ Open `docs/index.html` in a browser. It is a single self-contained file with the
 - Gas set the modelled price in 57 hours, dam hydro (scheduled or unused) in 65, imported coal in 38, lignite in 7. When gas ran above 6 GW, PTF averaged 3,596 TL, close to the cost of a gas plant on the BOTAŞ tariff. Otherwise it averaged 2,584.
 - **Neighbouring markets do not set the Turkish price, unlike in the UK.** Bulgaria and Greece links are about 650 MW in and 500 MW out, against 32 to 56 GW of demand. Bulgarian (€363) and Greek (€262) day-ahead prices sat far above PTF (€53) all week, so the links run flat out towards Europe as about 0.5 GW of extra demand. Treating them that way moves the error from 304 to 238 TL, but an import offer sets the price in only 1 hour and an export bid in none.
 - **EPİAŞ's day-ahead load forecast does not beat actual consumption.** Used as demand it raises the error to 265 TL (v3: 300 against 280). It missed actual consumption by 670 MW on average, mostly under-forecasting midday by about 0.8 to 1 GW. It is available as a switch on the page.
+- **Company-level data (new Companies panel).** EPİAŞ publishes no individual bids, but it does publish each company's day-ahead plan, available capacity and hourly matched auction volumes. For the 33 largest gas, coal, lignite and dam companies (3 Nov to 7 Dec, `data/raw/companies/company_summary.txt`): imported-coal companies plan 36% to 57% of capacity when PTF is below 1,500 TL and 90% to 100% at 4,000 and above (minimum output); merchant gas plants plan almost nothing below 1,500 TL and only 50% to 88% at 4,000 and above (held-back gas); EÜAŞ gas, Kazan Soda and Türkiye Şeker run flat (must-run); lignite runs flat near 100%. Cengiz buys back a net 0.53 GW in cheap hours and 0.12 GW in dear ones, a direct example of the generator buy-backs behind the auction's priced bids. A coal offer curve read from November plans scores 229 on the test week (238 default); a gas curve read the same way fails (353).
 - **The auction's bid curve does not make a better demand curve.** Only about 4 GW of bids carry a price between 0 and the cap, and much of that is generators buying back power they sold bilaterally when the price is below their own cost, which the merit order already models as supply. Using the bids as demand counts that flexibility twice: error 731, or 313 with other settings refitted.
 - **Why the auction's zero-price step (22 GW) dwarfs the model's (9 GW after taking bilateral volume off the bottom).** Feed-in renewables and thermal minimum output stay in the auction as price-takers; bilateral contracts are backed by mid-stack and upper-stack plant. The comparison line on the Market bids panel shifts the whole curve, so it lines up only near PTF.
 - **Plant-level day-ahead bids are not public.** The hourly aggregate auction curves are, and they still look steeper at the margin than the model: 1 GW more demand lifts PTF by a median of about 490 TL in the published curves, against about 60 TL in the model. The published figure overstates it, because accepted block orders sit at 0 TL and more blocks would clear if demand rose.
@@ -27,6 +28,7 @@ Test week, 1 to 7 December (not used in the fit):
 | **KGÜP, links trade on neighbour prices (default, v4)** | **238** | **0.92** | 664 | 0.74 |
 | Demand from EPİAŞ's day-ahead load forecast | 265 | 0.91 | 724 | 0.69 |
 | Demand with the auction's price-sensitive bids | 731 | 0.84 | 1,184 | 0.68 |
+| Coal offers revealed from November plans (hydro refitted) | 229 | 0.93 | 615 | 0.73 |
 | Version 3: no minimum output for coal and lignite | 280 | 0.86 | 674 | 0.69 |
 | Version 2: every available plant offers at cost | 325 | 0.84 | 708 | 0.70 |
 | What-if: Bulgaria and Greece links 10× larger | 691 | 0.80 | 650 | 0.66 |
@@ -65,6 +67,7 @@ Fitting period, 3 to 30 November: v4 389 (r 0.88), v3 479 (r 0.83), v2 505, flat
 | Day-ahead aggregate offer and bid curves (hourly) | `markets/dam/data/supply-demand` (one call per hour) |
 | Matched volume, block orders, price-independent offers and bids | `markets/dam/data/clearing-quantity`, `amount-of-block-buying`, `amount-of-block-selling`, `price-independent-bid`, `price-independent-offer` |
 | Primary and secondary frequency reserve capacity (November, tested and dropped) | `markets/ancillary-services/data/primary-frequency-capacity-amount`, `secondary-frequency-capacity-amount` |
+| Company plans, availability, matched auction volumes | `generation/data/dpp`, `generation/data/aic` (with `organizationId`), `markets/dam/data/clearing-quantity` (with `organizationId`); `scripts/company_summary.js` |
 | Spot gas reference price (GRF) | `natural-gas-service/v1/markets/sgp/data/daily-reference-price` (context: 25,675 to 27,685 TL per 1,000 Sm³) |
 | Gas tariff for power plants | BOTAŞ tariff from 4 April 2026, unchanged in December 2026 |
 | EUR/TRY, USD/TRY | TCMB indicative rates (forex selling) |
@@ -107,6 +110,8 @@ scripts/build_data.py                   raw -> processed (December)
 scripts/build_nov.py                    raw -> processed (November)
 scripts/evalset.js                      score any parameter set on November and December
 scripts/refit.js                        fit on November, test on December
+scripts/company_summary.js              per-company plans and auction volumes (run in a signed-in EPİAŞ tab)
+data/raw/companies/                     per-company summary used by the Companies panel
 scripts/build_html.py                   processed + model + app + template -> docs/index.html
 scripts/build_dam_curves.py             decode the day-ahead curve dump into JSON
 scripts/compare_dam_curves.js           compare the model's merit order with the published auction curves

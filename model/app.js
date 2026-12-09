@@ -99,6 +99,7 @@ const VERS=()=>{const b=clone(DEF);return [
  ['Day-ahead plan, links trade on neighbour prices (default)',clone(b)],
  ['Demand from EPİAŞ’s day-ahead load forecast',Object.assign(clone(b),{demand:'lep'})],
  ['Demand with the auction’s price-sensitive bids',Object.assign(clone(b),{demand:'bids'})],
+ ['Coal offers revealed from November plans (hydro refitted)',Object.assign(clone(b),{coalMode:'revealed',gasMust:4,damWV:0.4,damSpread:0.3,ligMust:1})],
  ['Version 3: no minimum output for coal and lignite',Object.assign(clone(b),{coalMust:0,ligMust:0,minP:0})],
  ['Version 2: every available plant offers at cost',Object.assign(clone(b),{offerGas:1,offerDam:1,gasBid:0.95,damWV:0.7,damSpread:0.15,coalMust:0,ligMust:0,minP:0})],
  ['What-if: Bulgaria and Greece links 10× larger',Object.assign(clone(b),{tradeK:10})],

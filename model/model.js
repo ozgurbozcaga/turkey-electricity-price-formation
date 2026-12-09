@@ -28,6 +28,8 @@ const DEF={gasTl:18,gasKwh:10.64,gasEffBest:55,gasEffWorst:40,gasBid:0.9,gasVom:
  cap:4500,floor:0,
  availAdj:{gas:0,coal:0,lignite:0},
  offerGas:0.6,offerDam:0,coalMust:0.8,ligMust:0.75,minP:400,demand:'rt',sched:'kgup',trade:true,tradeK:1,spread:300,damMode:'water',damWV:0.6,damSpread:0.5,damBase:1,gasMust:3};
+/* revealed offer curves: average share of available capacity scheduled (KGUP/EAK) when PTF fell in each price band, 3-30 Nov 2026 */
+const REV={mid:[750,1750,2250,2650,2900,3100,3300,3500,3700,3900,4250],coal:[47,56,66,78,85,89,92,93,93,95,96],gas:[11,13,13,16,19,25,29,36,37,43,53]};
 const PRESETS={base:{}};
 function fx(D,day){return {eur:D.fx.EURTRY[day],usd:D.fx.USDTRY[day]}}
 function gasCost(D,A,day,eff){const th=A.gasTl/(A.gasKwh/1000);return ((th+A.co2*fx(D,day).eur*A.gasEf)/(eff/100)+A.gasVom)*A.gasBid}
@@ -51,13 +53,17 @@ function hour(D,i,A){
  /* minimum stable output: coal and lignite plants offer part of their capacity (coalMust, ligMust) at a low price (minP) rather than shut down overnight or at weekends; fitted on 3-30 Nov */
  const lcap=Math.max(av('lignite')+A.availAdj.lignite,h.lignite);add('lignite',lcap*A.ligMust,A.minP,null,{min:1});add('lignite',lcap*(1-A.ligMust),ligCost(D,A,day));
  const ccap=Math.max(av('coal')+A.availAdj.coal,h.coal);
- const cmin=ccap*A.coalMust;add('coal',cmin,A.minP,null,{min:1});for(let j=0;j<3;j++){const e0=A.coalEffBest-(A.coalEffBest-A.coalEffWorst)*j/3,e1=A.coalEffBest-(A.coalEffBest-A.coalEffWorst)*(j+1)/3;add('coal',(ccap-cmin)/3,coalCost(D,A,day,e0),coalCost(D,A,day,e1),{seg:j})}
- const gcap0=Math.max(av('gas')+A.availAdj.gas,h.gas),must=Math.min(gcap0,A.gasMust);
+ const revBlocks=(k,cap,u)=>{add(k,cap*u[0]/100,A.minP,null,{min:1});for(let j=0;j+1<u.length;j++)add(k,cap*Math.max(0,u[j+1]-u[j])/100,REV.mid[j],REV.mid[j+1],{seg:j});add(k==='gas'?'gasx':k,cap*(100-u.at(-1))/100,REV.mid.at(-1),A.cap)};
+ if(A.coalMode==='revealed')revBlocks('coal',ccap,REV.coal);else{
+ const cmin=ccap*A.coalMust;add('coal',cmin,A.minP,null,{min:1});for(let j=0;j<3;j++){const e0=A.coalEffBest-(A.coalEffBest-A.coalEffWorst)*j/3,e1=A.coalEffBest-(A.coalEffBest-A.coalEffWorst)*(j+1)/3;add('coal',(ccap-cmin)/3,coalCost(D,A,day,e0),coalCost(D,A,day,e1),{seg:j})}}
+ const gcap0=Math.max(av('gas')+A.availAdj.gas,h.gas);
+ if(A.gasMode==='revealed')revBlocks('gas',gcap0,REV.gas);else{
+ const must=Math.min(gcap0,A.gasMust);
  add('gasmr',must,A.ren);const gcap=gcap0-must;
  /* auction behaviour: a share offerGas of gas capacity offers at cost; the rest offers on a ramp from the worst plant's cost up to the cap (start-up costs, withholding, plants kept for balancing) */
  const gc=gcap*A.offerGas,gw=gcap-gc;
  for(let j=0;j<4;j++){const e0=A.gasEffBest-(A.gasEffBest-A.gasEffWorst)*j/4,e1=A.gasEffBest-(A.gasEffBest-A.gasEffWorst)*(j+1)/4;add('gas',gc/4,gasCost(D,A,day,e0),gasCost(D,A,day,e1),{seg:j})}
- add('gasx',gw,gasCost(D,A,day,A.gasEffWorst),A.cap);
+ add('gasx',gw,gasCost(D,A,day,A.gasEffWorst),A.cap);}
  const damSpare=Math.max(0,av('dam')-h.dam);
  add('damx',damSpare*A.offerDam,Math.min(A.cap,gmid*A.damSpare));add('damx',damSpare*(1-A.offerDam),Math.min(A.cap,gmid*A.damSpare),A.cap,{ramp:1});
  add('oil',Math.max(av('oil'),h.oil,0.05),A.oil);
@@ -103,4 +109,4 @@ function hour(D,i,A){
  const expC=ex2.reduce((s,e)=>s+e.q,0),expCleared=Math.max(0,Q-Qd);
  return {B,Dm,Q,Qd,cons,price,marg,h,rt,lk,net,other,day,expC,expCleared,fixedExp,mflow,setLink,damSpare};
 }
-if(typeof module!=='undefined')module.exports={FUELS,DEF,PRESETS,hour,LINKNAME,gasCost,coalCost,ligCost};
+if(typeof module!=='undefined')module.exports={REV,FUELS,DEF,PRESETS,hour,LINKNAME,gasCost,coalCost,ligCost};
