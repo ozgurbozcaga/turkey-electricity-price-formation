@@ -17,6 +17,7 @@ const FUELS=[
  {k:'damx',n:'Dam hydro, unused (offered up to the cap)',s:'Dam spare',c:'#2f36b8'},
  {k:'oil',n:'Fuel oil & other',s:'Oil',c:'#d9407f'},
  {k:'exports',n:'Export bids',s:'Export bid',c:'#d9e1ec'},
+ {k:'bid',n:'Price-sensitive auction bids',s:'Auction bid',c:'#e3b5ff'},
  {k:'cap',n:'Price cap',s:'Cap',c:'#fa394e'}];
 const LINKNAME={BG:'Bulgaria',GR:'Greece',OTH:'Other borders (Georgia, Nakhchivan, Iraq, Syria)'};
 /* gas: BOTAS tariff in TL per Sm3 at 9155 kcal/Sm3 gross = 10.64 kWh */
@@ -74,7 +75,14 @@ function hour(D,i,A){
  const fixedExp=Math.max(0,-other);
  const Qd=cons+fixedExp;
  const ex2=A.trade?lk.filter(x=>x.p!=null&&x.ntcE>0).map(x=>({k:'export',l:x.l,q:x.ntcE,p:Math.min(A.cap,Math.max(A.floor,x.p-A.spread))})).sort((a,b)=>b.p-a.p):[];
- const Dm=[{k:'domestic',q:Qd,p:Infinity}].concat(ex2);
+ let Dm=[{k:'domestic',q:Qd,p:Infinity}].concat(ex2);
+ /* demand:'bids': the price-sensitive part of EPIAS's published auction bids (bids between 0 and the cap) becomes elastic demand, scaled by bidK; the rest of consumption stays inelastic */
+ if(A.demand==='bids'&&D.dam){
+  if(!D._db){const dec=t=>{let a=0;return t.split(',').map(v=>(a+=+v)/100)};D._db=D.dam.d.map(dec)}
+  const db=D._db[i],G=D.dam.grid,el=[];let E=0;
+  for(let j=0;j+1<G.length&&G[j]<A.cap;j++){const q=(db[j]-db[j+1])*(A.bidK==null?1:A.bidK);if(q>0){el.push({k:'bid',q,p:Math.min(A.cap,G[j+1])});E+=q}}
+  E=Math.min(E,Qd*0.9);
+  Dm=[{k:'domestic',q:Qd-E,p:Infinity}].concat(el,ex2).sort((x,y)=>y.p-x.p)}
  let y=0;Dm.forEach(d=>{d.x0=y;y+=d.q;d.x1=y});
  const top=B.length?B.at(-1).x1:0;
  const S=q=>{for(const b of B)if(q<=b.x1+1e-9)return b.c0+(b.c1-b.c0)*Math.max(0,q-b.x0)/b.cap;return Infinity};
@@ -86,7 +94,7 @@ function hour(D,i,A){
  else{const sp=S(Math.min(Q+step,top)),dp=Dp(Q+step);
   price=isFinite(dp)?Math.min(sp,Math.max(dp,S(Q))):sp;if(Q>=y-1e-6){price=S(y);Q=y}
   for(const b of B)if(Q<=b.x1+1e-9){marg=b.k;break}
-  if(isFinite(dp)&&Math.abs(price-dp)<1e-9&&dp<sp-1e-9&&Q<y-1e-6)marg='exports';
+  if(isFinite(dp)&&Math.abs(price-dp)<1e-9&&dp<sp-1e-9&&Q<y-1e-6){const d=Dm.find(d=>Q>=d.x0-1e-9&&Q<d.x1-1e-9);marg=d&&d.k==='bid'?'bid':'exports'}
   if(price>A.cap){price=A.cap;marg='cap'}}
  price=Math.max(A.floor,price);
  let setLink=null;if(marg==='exports'){const d=Dm.find(d=>d.l&&Q>=d.x0-1e-9&&Q<d.x1+1e-9);setLink=d?d.l:null}else if(marg==='imports'){const b=B.find(b=>b.link&&Q>=b.x0-1e-9&&Q<=b.x1+1e-9);setLink=b?b.link:null}

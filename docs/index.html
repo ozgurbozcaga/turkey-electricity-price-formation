@@ -125,7 +125,7 @@ a{color:var(--mint)}
 <div class="toolbar" aria-label="Controls">
  <div class="tgrp"><span class="seglbl">Compare with</span><span class="seg" id="tseg"><button data-t="ptf" aria-pressed="true">PTF day-ahead</button><button data-t="smf" aria-pressed="false">SMF balancing</button></span></div>
  <div class="tgrp"><span class="seglbl">Plant output from</span><span class="seg" id="sseg"><button data-s="kgup" aria-pressed="true">Day-ahead plan</button><button data-s="rt" aria-pressed="false">Real-time</button></span></div>
- <div class="tgrp"><span class="seglbl">Demand from</span><span class="seg" id="dseg"><button data-d="rt" aria-pressed="true">Actual</button><button data-d="lep" aria-pressed="false">Day-ahead forecast</button></span></div>
+ <div class="tgrp"><span class="seglbl">Demand from</span><span class="seg" id="dseg"><button data-d="rt" aria-pressed="true">Actual</button><button data-d="lep" aria-pressed="false">Day-ahead forecast</button><button data-d="bids" aria-pressed="false">With auction bids</button></span></div>
 <div class="tgrp"><span class="seglbl">Neighbour links</span><span class="seg" id="cseg"><button data-c="1" aria-pressed="true">Trade on price</button><button data-c="0" aria-pressed="false">Actual flows</button></span></div>
  <div class="tgrp"><span class="seglbl">Currency</span><span class="seg" id="xseg"><button data-x="TRY" aria-pressed="true">TRY</button><button data-x="EUR" aria-pressed="false">EUR</button><button data-x="USD" aria-pressed="false">USD</button></span></div>
 </div>
@@ -234,6 +234,8 @@ a{color:var(--mint)}
    <li><b>Plant-level day-ahead bids are not published.</b> EPİAŞ treats each participant's offers as confidential and the Transparency Platform has no endpoint for them. What it does publish, and what this page now uses, is the hourly aggregate offer and bid curve of the whole auction (all 168 hours), plus matched block orders, price-independent volumes and flexible orders. It also publishes each company's hourly matched buy and sell volumes in the auction (<code>markets/dam/data/clearing-quantity</code> with an organisation id, about 1,650 companies), and plant-level schedules and output: who cleared and how much, but not at what offered price. This page does not use those yet.</li>
    <li>The published curves reproduce PTF: their crossing lands within 21 TL/MWh of PTF on average (the curves are stored on a 50 TL grid). In the other two hours, Fri 4 Dec 17:00 and Mon 7 Dec 17:00, bids at the 4,500 TL cap exceeded every offer (by about 0.1 and 0.8 GW), so the curves never cross: PTF settled at the cap and the excess bids were cut back.</li>
    <li>The auction is a residual market. It cleared 21 to 35 GW against 32 to 56 GW of consumption: the rest is covered by bilateral contracts that never enter it. Matched block orders (3 to 15 GW) appear in the published curve as if offered at 0 TL, so the curve shows less price-responsive supply than really bid. Rejected blocks are not published.</li>
+   <li><b>Why the auction's zero-price step is far larger than the model's.</b> On average 22 GW of offers sit at 0 TL in the auction (14 GW offered at any price and 9 GW of accepted block orders), against 9 GW in the dashed model curve. The dashed line moves the whole model curve left by the volume settled outside the auction, as if bilateral contracts were backed by the cheapest plants. In practice the price-takers stay in the auction: wind, solar and hydro under the YEKDEM feed-in scheme sell through it at any price, and thermal plants offer their minimum output at any price or in blocks. The contracted volume comes out of the middle and top of the stack instead: the market's offers end at about 30 GW, the model's at 47 GW. The two line up near PTF (27 GW and 28 GW on average) but not at the ends. That is a display simplification; the modelled price comes from the whole-system curve, which does not depend on who sold bilaterally.</li>
+   <li><b>Why the bid curve is not the model's demand.</b> Only about 4 GW of bids carry a price between 0 and the cap; the rest bid at any price. Much of that 4 GW is generators buying back power they sold bilaterally whenever the price falls below their own cost. That is a supply decision the merit order already makes, so using the bids as demand counts the same flexibility twice: the error rises from 238 to 731, and is still 313 with the other settings refitted to it. Try it with “Demand from: With auction bids”.</li>
    <li>Also used, for both the test week and the November fitting period (3 to 30 Nov): hourly PTF and SMF, real-time consumption and generation by fuel, the final day-ahead production plan (KGÜP) and available capacity (EAK) by fuel, cross-border capacity and allocations for Bulgaria and Greece, the spot gas reference price (EPİAŞ); the gas tariff (BOTAŞ); exchange rates (TCMB); Bulgarian and Greek day-ahead prices (Energy-Charts). EPİAŞ also publishes KGÜP and output plant by plant, which would size units more precisely, but not their efficiencies or fuel contracts, so fleet totals by fuel are used.</li>
   </ul>
   <h3>Limits and guesses</h3>
@@ -270,6 +272,7 @@ const FUELS=[
  {k:'damx',n:'Dam hydro, unused (offered up to the cap)',s:'Dam spare',c:'#2f36b8'},
  {k:'oil',n:'Fuel oil & other',s:'Oil',c:'#d9407f'},
  {k:'exports',n:'Export bids',s:'Export bid',c:'#d9e1ec'},
+ {k:'bid',n:'Price-sensitive auction bids',s:'Auction bid',c:'#e3b5ff'},
  {k:'cap',n:'Price cap',s:'Cap',c:'#fa394e'}];
 const LINKNAME={BG:'Bulgaria',GR:'Greece',OTH:'Other borders (Georgia, Nakhchivan, Iraq, Syria)'};
 /* gas: BOTAS tariff in TL per Sm3 at 9155 kcal/Sm3 gross = 10.64 kWh */
@@ -327,7 +330,14 @@ function hour(D,i,A){
  const fixedExp=Math.max(0,-other);
  const Qd=cons+fixedExp;
  const ex2=A.trade?lk.filter(x=>x.p!=null&&x.ntcE>0).map(x=>({k:'export',l:x.l,q:x.ntcE,p:Math.min(A.cap,Math.max(A.floor,x.p-A.spread))})).sort((a,b)=>b.p-a.p):[];
- const Dm=[{k:'domestic',q:Qd,p:Infinity}].concat(ex2);
+ let Dm=[{k:'domestic',q:Qd,p:Infinity}].concat(ex2);
+ /* demand:'bids': the price-sensitive part of EPIAS's published auction bids (bids between 0 and the cap) becomes elastic demand, scaled by bidK; the rest of consumption stays inelastic */
+ if(A.demand==='bids'&&D.dam){
+  if(!D._db){const dec=t=>{let a=0;return t.split(',').map(v=>(a+=+v)/100)};D._db=D.dam.d.map(dec)}
+  const db=D._db[i],G=D.dam.grid,el=[];let E=0;
+  for(let j=0;j+1<G.length&&G[j]<A.cap;j++){const q=(db[j]-db[j+1])*(A.bidK==null?1:A.bidK);if(q>0){el.push({k:'bid',q,p:Math.min(A.cap,G[j+1])});E+=q}}
+  E=Math.min(E,Qd*0.9);
+  Dm=[{k:'domestic',q:Qd-E,p:Infinity}].concat(el,ex2).sort((x,y)=>y.p-x.p)}
  let y=0;Dm.forEach(d=>{d.x0=y;y+=d.q;d.x1=y});
  const top=B.length?B.at(-1).x1:0;
  const S=q=>{for(const b of B)if(q<=b.x1+1e-9)return b.c0+(b.c1-b.c0)*Math.max(0,q-b.x0)/b.cap;return Infinity};
@@ -339,7 +349,7 @@ function hour(D,i,A){
  else{const sp=S(Math.min(Q+step,top)),dp=Dp(Q+step);
   price=isFinite(dp)?Math.min(sp,Math.max(dp,S(Q))):sp;if(Q>=y-1e-6){price=S(y);Q=y}
   for(const b of B)if(Q<=b.x1+1e-9){marg=b.k;break}
-  if(isFinite(dp)&&Math.abs(price-dp)<1e-9&&dp<sp-1e-9&&Q<y-1e-6)marg='exports';
+  if(isFinite(dp)&&Math.abs(price-dp)<1e-9&&dp<sp-1e-9&&Q<y-1e-6){const d=Dm.find(d=>Q>=d.x0-1e-9&&Q<d.x1-1e-9);marg=d&&d.k==='bid'?'bid':'exports'}
   if(price>A.cap){price=A.cap;marg='cap'}}
  price=Math.max(A.floor,price);
  let setLink=null;if(marg==='exports'){const d=Dm.find(d=>d.l&&Q>=d.x0-1e-9&&Q<d.x1+1e-9);setLink=d?d.l:null}else if(marg==='imports'){const b=B.find(b=>b.link&&Q>=b.x0-1e-9&&Q<=b.x1+1e-9);setLink=b?b.link:null}
@@ -370,7 +380,7 @@ function stats(r,t){const p=r.map(x=>x.price),ix=[];for(let i=0;i<N;i++)if(t[i]!
  ix.forEach(i=>{const a=cv(p[i],i),b=cv(t[i],i);c+=(a-mp)*(b-mm);vx+=(a-mp)**2;vy+=(b-mm)**2;ae+=Math.abs(a-b)});return {mp,mm,mae:ae/n,corr:c/Math.sqrt(vx*vy||1)}}
 $('days').innerHTML=DAYS.map((d,j)=>`<button data-d="${j}">${d}</button>`).join('');
 $('days').addEventListener('click',e=>{const b=e.target.closest('button');if(b)go(+b.dataset.d*24+(cur%24))});
-function leg1(){$('leg1').innerHTML=`<span><span class="lk" style="border-color:var(--dem)"></span>Demand (steps are export bids)</span><span><span class="lk" style="border-color:var(--obs)"></span><b>Observed ${TN[TGT]}</b></span><span><span class="lk" style="border-color:var(--ssp);border-top-style:dotted"></span>${TN[TGT==='ptf'?'smf':'ptf']}</span><span><span class="lk" style="border-color:var(--yellow);border-top-style:dashed"></span>Price cap</span><span><span class="sw" style="background:#fff;border-radius:50%"></span>Modelled clearing point</span>`}
+function leg1(){$('leg1').innerHTML=`<span><span class="lk" style="border-color:var(--dem)"></span>Demand (steps are export bids, or auction bids when switched on)</span><span><span class="lk" style="border-color:var(--obs)"></span><b>Observed ${TN[TGT]}</b></span><span><span class="lk" style="border-color:var(--ssp);border-top-style:dotted"></span>${TN[TGT==='ptf'?'smf':'ptf']}</span><span><span class="lk" style="border-color:var(--yellow);border-top-style:dashed"></span>Price cap</span><span><span class="sw" style="background:#fff;border-radius:50%"></span>Modelled clearing point</span>`}
 const WK=['geo','biomass','river','lignite','coal','dam','wind','solar','gas','oil','imports'];
 function leg2(){$('leg2').innerHTML=WK.map(k=>`<span><span class="sw" style="background:${FM[k].c}"></span>${FM[k].s}</span>`).join('')+`<span><span class="lk" style="border-color:var(--obs)"></span><b>Observed</b></span><span><span class="lk" style="border-color:#fff;border-top-style:dashed"></span>Modelled</span><span><span class="lk" style="border-color:var(--ssp);border-top-style:dotted"></span>${TN[TGT==='ptf'?'smf':'ptf']}</span>`}
 const resShare=r=>{const h=r.rt,t=Object.keys(h).filter(k=>k!=='imports'&&k!=='exports').reduce((s,k)=>s+h[k],0);return (h.wind+h.solar+h.river+h.dam+h.geo+h.biomass)/t*100};
@@ -380,7 +390,7 @@ function kpis(){
  const gm=gasCost(D,A,r.day,(A.gasEffBest+A.gasEffWorst)/2);
  const t=[[`Observed ${TN[TGT]}`,has?money(m,cur):'n/a',has?`per MWh, ${TGT==='ptf'?'day-ahead market':'balancing market'}`:'not published'],['Modelled price',money(r.price,cur),`set by ${nm(r.marg).toLowerCase()}`],
  ['Market vs model',has?`${gap>=0?'+':'−'}${SYM[CUR]}${f0(Math.abs(gap))}`:'n/a',!has?'':Math.abs(gap)<tol?'model explains this hour':gap>0?'market above model':'market below model'],
- ['Demand',`${f1(r.cons)} GW`,`${A.demand==='lep'?'day-ahead forecast':'consumption'}, plus ${f1(r.fixedExp+r.expCleared)} GW exports`],
+ ['Demand',`${f1(r.cons)} GW`,`${A.demand==='lep'?'day-ahead forecast':A.demand==='bids'?'consumption, part bid-sensitive':'consumption'}, plus ${f1(r.fixedExp+r.expCleared)} GW exports`],
  ['Renewables share',`${f0(resShare(r))}%`,'of real-time output, incl. hydro'],['Gas plant cost',money(gm,cur),`mid-fleet, at ${f0((A.gasEffBest+A.gasEffWorst)/2)}% eff.`]];
  $('kpis').innerHTML=t.map(([l,n,s],j)=>{let v=n;if(j===2&&has&&Math.abs(gap)>=0.5)v=`<span class="${gap>0?'up':'dn'}"><span class="tri">${gap>0?'&#9650;':'&#9660;'}</span>${SYM[CUR]}${f0(Math.abs(gap))}</span>`;return `<div class="kpi"><div class="l">${l}</div><div class="num">${v}</div><div class="s">${esc(s)}</div></div>`}).join('');
 }
@@ -406,7 +416,7 @@ function drawCurve(){
  const grp=[];r.B.forEach(b=>{const g=grp.at(-1);if(g&&g.k===b.k)g.x1=b.x1;else grp.push({k:b.k,x0:b.x0,x1:b.x1,c:b.c0})});
  grp.forEach(g=>{const w=X(g.x1)-X(g.x0),t=FM[g.k]?FM[g.k].s:g.k;if(w>t.length*7+8){const yy=Math.min(Y(g.c),base-minh);s+=`<text class="hl" x="${(X(g.x0)+X(g.x1))/2}" y="${Math.max(mt+12,yy-6)}" text-anchor="middle">${t}</text>`}});
  s+=`<line x1="${ml}" x2="${W-mr}" y1="${Y(A.cap)}" y2="${Y(A.cap)}" stroke="var(--yellow)" stroke-width="1.2" stroke-dasharray="6 5"/><text x="${W-mr-4}" y="${Y(A.cap)-6}" text-anchor="end" style="fill:var(--yellow)">price cap ${money(A.cap,cur)}</text>`;
- let d=`M${X(r.Qd)},${mt}`;let px=r.Qd;r.Dm.slice(1).forEach(e=>{d+=` L${X(px)},${Y(e.p)} L${X(e.x1)},${Y(e.p)}`;px=e.x1});d+=` L${X(px)},${base}`;
+ let d=`M${X(r.Dm[0].x1)},${mt}`;let px=r.Dm[0].x1;r.Dm.slice(1).forEach(e=>{d+=` L${X(px)},${Y(e.p)} L${X(e.x1)},${Y(e.p)}`;px=e.x1});d+=` L${X(px)},${base}`;
  s+=`<path d="${d}" fill="none" stroke="var(--dem)" stroke-width="2.2"/>`;
  const o2=oth()[cur],mo=obs()[cur],mid=mo==null?r.price:mo;
  if(o2!=null)s+=`<line x1="${ml}" x2="${W-mr}" y1="${Y(o2)}" y2="${Y(o2)}" stroke="var(--ssp)" stroke-width="1.5" stroke-dasharray="2 4"/>`;
@@ -450,6 +460,7 @@ const VERS=()=>{const b=clone(DEF);return [
  ['Day-ahead plan (KGÜP), links at actual flows',Object.assign(clone(b),{trade:false})],
  ['Day-ahead plan, links trade on neighbour prices (default)',clone(b)],
  ['Demand from EPİAŞ’s day-ahead load forecast',Object.assign(clone(b),{demand:'lep'})],
+ ['Demand with the auction’s price-sensitive bids',Object.assign(clone(b),{demand:'bids'})],
  ['Version 3: no minimum output for coal and lignite',Object.assign(clone(b),{coalMust:0,ligMust:0,minP:0})],
  ['Version 2: every available plant offers at cost',Object.assign(clone(b),{offerGas:1,offerDam:1,gasBid:0.95,damWV:0.7,damSpread:0.15,coalMust:0,ligMust:0,minP:0})],
  ['What-if: Bulgaria and Greece links 10× larger',Object.assign(clone(b),{tradeK:10})],
@@ -507,7 +518,7 @@ new ResizeObserver(drawDam).observe(ds);
 function damPanel(){
  const h=damH(cur),up=v=>v==null?'beyond the cap':`+${money(v,cur)}`;
  $('dtitle').textContent=`What the market actually bid, ${hl(cur)}`;
- $('dnote').textContent='EPİAŞ publishes the auction’s offers and bids as one aggregate curve each, not plant by plant. The coloured strip shows what the zero-price step is made of. The dashed line is the model’s merit order, moved left by the consumption settled outside the auction, so the two can be compared.';
+ $('dnote').textContent='EPİAŞ publishes the auction’s offers and bids as one aggregate curve each. It does not publish anyone’s individual bids, only each company’s matched volumes. The coloured strip shows what the zero-price step is made of. The dashed line is the model’s merit order, moved left by the consumption settled outside the auction, so the two can be compared.';
  $('leg3').innerHTML=`<span><span class="lk" style="border-color:var(--mint)"></span>Offers (supply)</span><span><span class="lk" style="border-color:var(--dem)"></span>Bids (demand)</span><span><span class="lk" style="border-color:#8fb7ff;border-top-style:dashed"></span>Model merit order, shifted</span><span><span class="sw" style="background:var(--mint)"></span>Offered at any price</span><span><span class="sw" style="background:var(--yellow)"></span>Accepted block offers</span><span><span class="lk" style="border-color:var(--obs)"></span><b>PTF</b></span>`;
  const rows=[['Cleared in the auction',`${f1(h.vol)} GW`],['Consumption settled outside it (bilateral contracts)',`${f1(h.bil)} GW`],['Offered at any price',`${f1(h.pio)} GW`],['Accepted block offers, shown at 0',`${f1(h.blk)} GW`],['Offers with a price, 0 to cap',`${f1(h.sPriced)} GW`],['Bids with a price, 0 to cap',`${f1(h.dPriced)} GW`],['Price rise for 1 GW more demand: market',up(h.upM)],['Same, in the model',up(h.upMod)]];
  $('dmtab').tBodies[0].innerHTML=rows.map(([a,b])=>`<tr><td>${a}</td><td class="n">${b}</td></tr>`).join('');

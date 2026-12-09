@@ -14,6 +14,8 @@ Open `docs/index.html` in a browser. It is a single self-contained file with the
 - Gas set the modelled price in 57 hours, dam hydro (scheduled or unused) in 65, imported coal in 38, lignite in 7. When gas ran above 6 GW, PTF averaged 3,596 TL, close to the cost of a gas plant on the BOTAŞ tariff. Otherwise it averaged 2,584.
 - **Neighbouring markets do not set the Turkish price, unlike in the UK.** Bulgaria and Greece links are about 650 MW in and 500 MW out, against 32 to 56 GW of demand. Bulgarian (€363) and Greek (€262) day-ahead prices sat far above PTF (€53) all week, so the links run flat out towards Europe as about 0.5 GW of extra demand. Treating them that way moves the error from 304 to 238 TL, but an import offer sets the price in only 1 hour and an export bid in none.
 - **EPİAŞ's day-ahead load forecast does not beat actual consumption.** Used as demand it raises the error to 265 TL (v3: 300 against 280). It missed actual consumption by 670 MW on average, mostly under-forecasting midday by about 0.8 to 1 GW. It is available as a switch on the page.
+- **The auction's bid curve does not make a better demand curve.** Only about 4 GW of bids carry a price between 0 and the cap, and much of that is generators buying back power they sold bilaterally when the price is below their own cost, which the merit order already models as supply. Using the bids as demand counts that flexibility twice: error 731, or 313 with other settings refitted.
+- **Why the auction's zero-price step (22 GW) dwarfs the model's (9 GW after taking bilateral volume off the bottom).** Feed-in renewables and thermal minimum output stay in the auction as price-takers; bilateral contracts are backed by mid-stack and upper-stack plant. The comparison line on the Market bids panel shifts the whole curve, so it lines up only near PTF.
 - **Plant-level day-ahead bids are not public.** The hourly aggregate auction curves are, and they still look steeper at the margin than the model: 1 GW more demand lifts PTF by a median of about 490 TL in the published curves, against about 60 TL in the model. The published figure overstates it, because accepted block orders sit at 0 TL and more blocks would clear if demand rose.
 
 Test week, 1 to 7 December (not used in the fit):
@@ -24,6 +26,7 @@ Test week, 1 to 7 December (not used in the fit):
 | KGÜP day-ahead plan, links at actual flows | 304 | 0.90 | 755 | 0.72 |
 | **KGÜP, links trade on neighbour prices (default, v4)** | **238** | **0.92** | 664 | 0.74 |
 | Demand from EPİAŞ's day-ahead load forecast | 265 | 0.91 | 724 | 0.69 |
+| Demand with the auction's price-sensitive bids | 731 | 0.84 | 1,184 | 0.68 |
 | Version 3: no minimum output for coal and lignite | 280 | 0.86 | 674 | 0.69 |
 | Version 2: every available plant offers at cost | 325 | 0.84 | 708 | 0.70 |
 | What-if: Bulgaria and Greece links 10× larger | 691 | 0.80 | 650 | 0.66 |

@@ -18,7 +18,7 @@ function stats(r,t){const p=r.map(x=>x.price),ix=[];for(let i=0;i<N;i++)if(t[i]!
  ix.forEach(i=>{const a=cv(p[i],i),b=cv(t[i],i);c+=(a-mp)*(b-mm);vx+=(a-mp)**2;vy+=(b-mm)**2;ae+=Math.abs(a-b)});return {mp,mm,mae:ae/n,corr:c/Math.sqrt(vx*vy||1)}}
 $('days').innerHTML=DAYS.map((d,j)=>`<button data-d="${j}">${d}</button>`).join('');
 $('days').addEventListener('click',e=>{const b=e.target.closest('button');if(b)go(+b.dataset.d*24+(cur%24))});
-function leg1(){$('leg1').innerHTML=`<span><span class="lk" style="border-color:var(--dem)"></span>Demand (steps are export bids)</span><span><span class="lk" style="border-color:var(--obs)"></span><b>Observed ${TN[TGT]}</b></span><span><span class="lk" style="border-color:var(--ssp);border-top-style:dotted"></span>${TN[TGT==='ptf'?'smf':'ptf']}</span><span><span class="lk" style="border-color:var(--yellow);border-top-style:dashed"></span>Price cap</span><span><span class="sw" style="background:#fff;border-radius:50%"></span>Modelled clearing point</span>`}
+function leg1(){$('leg1').innerHTML=`<span><span class="lk" style="border-color:var(--dem)"></span>Demand (steps are export bids, or auction bids when switched on)</span><span><span class="lk" style="border-color:var(--obs)"></span><b>Observed ${TN[TGT]}</b></span><span><span class="lk" style="border-color:var(--ssp);border-top-style:dotted"></span>${TN[TGT==='ptf'?'smf':'ptf']}</span><span><span class="lk" style="border-color:var(--yellow);border-top-style:dashed"></span>Price cap</span><span><span class="sw" style="background:#fff;border-radius:50%"></span>Modelled clearing point</span>`}
 const WK=['geo','biomass','river','lignite','coal','dam','wind','solar','gas','oil','imports'];
 function leg2(){$('leg2').innerHTML=WK.map(k=>`<span><span class="sw" style="background:${FM[k].c}"></span>${FM[k].s}</span>`).join('')+`<span><span class="lk" style="border-color:var(--obs)"></span><b>Observed</b></span><span><span class="lk" style="border-color:#fff;border-top-style:dashed"></span>Modelled</span><span><span class="lk" style="border-color:var(--ssp);border-top-style:dotted"></span>${TN[TGT==='ptf'?'smf':'ptf']}</span>`}
 const resShare=r=>{const h=r.rt,t=Object.keys(h).filter(k=>k!=='imports'&&k!=='exports').reduce((s,k)=>s+h[k],0);return (h.wind+h.solar+h.river+h.dam+h.geo+h.biomass)/t*100};
@@ -28,7 +28,7 @@ function kpis(){
  const gm=gasCost(D,A,r.day,(A.gasEffBest+A.gasEffWorst)/2);
  const t=[[`Observed ${TN[TGT]}`,has?money(m,cur):'n/a',has?`per MWh, ${TGT==='ptf'?'day-ahead market':'balancing market'}`:'not published'],['Modelled price',money(r.price,cur),`set by ${nm(r.marg).toLowerCase()}`],
  ['Market vs model',has?`${gap>=0?'+':'−'}${SYM[CUR]}${f0(Math.abs(gap))}`:'n/a',!has?'':Math.abs(gap)<tol?'model explains this hour':gap>0?'market above model':'market below model'],
- ['Demand',`${f1(r.cons)} GW`,`${A.demand==='lep'?'day-ahead forecast':'consumption'}, plus ${f1(r.fixedExp+r.expCleared)} GW exports`],
+ ['Demand',`${f1(r.cons)} GW`,`${A.demand==='lep'?'day-ahead forecast':A.demand==='bids'?'consumption, part bid-sensitive':'consumption'}, plus ${f1(r.fixedExp+r.expCleared)} GW exports`],
  ['Renewables share',`${f0(resShare(r))}%`,'of real-time output, incl. hydro'],['Gas plant cost',money(gm,cur),`mid-fleet, at ${f0((A.gasEffBest+A.gasEffWorst)/2)}% eff.`]];
  $('kpis').innerHTML=t.map(([l,n,s],j)=>{let v=n;if(j===2&&has&&Math.abs(gap)>=0.5)v=`<span class="${gap>0?'up':'dn'}"><span class="tri">${gap>0?'&#9650;':'&#9660;'}</span>${SYM[CUR]}${f0(Math.abs(gap))}</span>`;return `<div class="kpi"><div class="l">${l}</div><div class="num">${v}</div><div class="s">${esc(s)}</div></div>`}).join('');
 }
@@ -54,7 +54,7 @@ function drawCurve(){
  const grp=[];r.B.forEach(b=>{const g=grp.at(-1);if(g&&g.k===b.k)g.x1=b.x1;else grp.push({k:b.k,x0:b.x0,x1:b.x1,c:b.c0})});
  grp.forEach(g=>{const w=X(g.x1)-X(g.x0),t=FM[g.k]?FM[g.k].s:g.k;if(w>t.length*7+8){const yy=Math.min(Y(g.c),base-minh);s+=`<text class="hl" x="${(X(g.x0)+X(g.x1))/2}" y="${Math.max(mt+12,yy-6)}" text-anchor="middle">${t}</text>`}});
  s+=`<line x1="${ml}" x2="${W-mr}" y1="${Y(A.cap)}" y2="${Y(A.cap)}" stroke="var(--yellow)" stroke-width="1.2" stroke-dasharray="6 5"/><text x="${W-mr-4}" y="${Y(A.cap)-6}" text-anchor="end" style="fill:var(--yellow)">price cap ${money(A.cap,cur)}</text>`;
- let d=`M${X(r.Qd)},${mt}`;let px=r.Qd;r.Dm.slice(1).forEach(e=>{d+=` L${X(px)},${Y(e.p)} L${X(e.x1)},${Y(e.p)}`;px=e.x1});d+=` L${X(px)},${base}`;
+ let d=`M${X(r.Dm[0].x1)},${mt}`;let px=r.Dm[0].x1;r.Dm.slice(1).forEach(e=>{d+=` L${X(px)},${Y(e.p)} L${X(e.x1)},${Y(e.p)}`;px=e.x1});d+=` L${X(px)},${base}`;
  s+=`<path d="${d}" fill="none" stroke="var(--dem)" stroke-width="2.2"/>`;
  const o2=oth()[cur],mo=obs()[cur],mid=mo==null?r.price:mo;
  if(o2!=null)s+=`<line x1="${ml}" x2="${W-mr}" y1="${Y(o2)}" y2="${Y(o2)}" stroke="var(--ssp)" stroke-width="1.5" stroke-dasharray="2 4"/>`;
@@ -98,6 +98,7 @@ const VERS=()=>{const b=clone(DEF);return [
  ['Day-ahead plan (KGÜP), links at actual flows',Object.assign(clone(b),{trade:false})],
  ['Day-ahead plan, links trade on neighbour prices (default)',clone(b)],
  ['Demand from EPİAŞ’s day-ahead load forecast',Object.assign(clone(b),{demand:'lep'})],
+ ['Demand with the auction’s price-sensitive bids',Object.assign(clone(b),{demand:'bids'})],
  ['Version 3: no minimum output for coal and lignite',Object.assign(clone(b),{coalMust:0,ligMust:0,minP:0})],
  ['Version 2: every available plant offers at cost',Object.assign(clone(b),{offerGas:1,offerDam:1,gasBid:0.95,damWV:0.7,damSpread:0.15,coalMust:0,ligMust:0,minP:0})],
  ['What-if: Bulgaria and Greece links 10× larger',Object.assign(clone(b),{tradeK:10})],
@@ -155,7 +156,7 @@ new ResizeObserver(drawDam).observe(ds);
 function damPanel(){
  const h=damH(cur),up=v=>v==null?'beyond the cap':`+${money(v,cur)}`;
  $('dtitle').textContent=`What the market actually bid, ${hl(cur)}`;
- $('dnote').textContent='EPİAŞ publishes the auction’s offers and bids as one aggregate curve each, not plant by plant. The coloured strip shows what the zero-price step is made of. The dashed line is the model’s merit order, moved left by the consumption settled outside the auction, so the two can be compared.';
+ $('dnote').textContent='EPİAŞ publishes the auction’s offers and bids as one aggregate curve each. It does not publish anyone’s individual bids, only each company’s matched volumes. The coloured strip shows what the zero-price step is made of. The dashed line is the model’s merit order, moved left by the consumption settled outside the auction, so the two can be compared.';
  $('leg3').innerHTML=`<span><span class="lk" style="border-color:var(--mint)"></span>Offers (supply)</span><span><span class="lk" style="border-color:var(--dem)"></span>Bids (demand)</span><span><span class="lk" style="border-color:#8fb7ff;border-top-style:dashed"></span>Model merit order, shifted</span><span><span class="sw" style="background:var(--mint)"></span>Offered at any price</span><span><span class="sw" style="background:var(--yellow)"></span>Accepted block offers</span><span><span class="lk" style="border-color:var(--obs)"></span><b>PTF</b></span>`;
  const rows=[['Cleared in the auction',`${f1(h.vol)} GW`],['Consumption settled outside it (bilateral contracts)',`${f1(h.bil)} GW`],['Offered at any price',`${f1(h.pio)} GW`],['Accepted block offers, shown at 0',`${f1(h.blk)} GW`],['Offers with a price, 0 to cap',`${f1(h.sPriced)} GW`],['Bids with a price, 0 to cap',`${f1(h.dPriced)} GW`],['Price rise for 1 GW more demand: market',up(h.upM)],['Same, in the model',up(h.upMod)]];
  $('dmtab').tBodies[0].innerHTML=rows.map(([a,b])=>`<tr><td>${a}</td><td class="n">${b}</td></tr>`).join('');
