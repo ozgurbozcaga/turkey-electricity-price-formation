@@ -10,6 +10,7 @@ Open `docs/index.html` in a browser. It is a single self-contained file with the
 - **Modelling how plants offer into the auction mattered most.** Version 2 offered every available plant at cost (error 325). EPİAŞ's published auction curves show only 2 to 3 GW offered above PTF on average, against about 20 GW of spare capacity in that model. In v3, 40% of gas capacity and all unused reservoir capacity are held back and offer on a ramp up to the 4,500 TL cap. Netting bilateral contracts out of the auction on its own changes nothing: if every plant offered at cost, the auction and the whole-system merit order clear at the same price.
 - Gas set the modelled price in 57 hours, dam hydro (scheduled or unused) in 63, imported coal in 47. When gas ran above 6 GW, PTF averaged 3,596 TL, close to the cost of a gas plant on the BOTAŞ tariff. Otherwise it averaged 2,584.
 - **Neighbouring markets do not set the Turkish price, unlike in the UK.** Bulgaria and Greece links are about 650 MW in and 500 MW out, against 32 to 56 GW of demand. Bulgarian (€363) and Greek (€262) day-ahead prices sat far above PTF (€53) all week, so the links run flat out towards Europe as about 0.5 GW of extra demand. Treating them that way moves the error from 309 to 280 TL, but an import offer sets the price in only 1 hour and an export bid in none.
+- **EPİAŞ's day-ahead load forecast does not beat actual consumption.** Used as demand it raises the error to 300 TL (299 refitted, 311 leave-one-day-out). It missed actual consumption by 670 MW on average, mostly under-forecasting midday by about 0.8 to 1 GW. It is available as a switch on the page.
 - **Plant-level day-ahead bids are not public.** The hourly aggregate auction curves are, and they still look steeper at the margin than the model: 1 GW more demand lifts PTF by a median of about 490 TL in the published curves, against about 50 TL in the model. The published figure overstates it, because accepted block orders sit at 0 TL and more blocks would clear if demand rose.
 
 | Version | MAE vs PTF (TL) | r | MAE vs SMF (TL) | r |
@@ -17,6 +18,7 @@ Open `docs/index.html` in a browser. It is a single self-contained file with the
 | Real-time output, links trade | 387 | 0.76 | 701 | 0.59 |
 | KGÜP day-ahead plan, links at actual flows | 309 | 0.84 | 723 | 0.67 |
 | **KGÜP, links trade on neighbour prices (default)** | **280** | **0.86** | 674 | 0.69 |
+| Demand from EPİAŞ's day-ahead load forecast | 300 | 0.85 | 719 | 0.64 |
 | Version 2: every available plant offers at cost | 325 | 0.84 | 708 | 0.70 |
 | What-if: Bulgaria and Greece links 10× larger | 691 | 0.80 | 650 | 0.66 |
 | Dam hydro as a price-taker | 298 | 0.84 | 689 | 0.68 |
@@ -46,6 +48,7 @@ The figures come from `node scripts/fit.js`. Run `node scripts/calibrate.js` for
 | KGÜP (final day-ahead production plan) | `generation/data/dpp`, region TR1 |
 | EAK (available installed capacity) | `generation/data/aic`, region TR1 |
 | Consumption | `consumption/data/realtime-consumption` |
+| Day-ahead load forecast (LEP) | `consumption/data/load-estimation-plan` |
 | Line capacities, cross-border capacity auctions | `transmission/data/line-capacities`, `transmission/data/capacity-demand` |
 | Day-ahead aggregate offer and bid curves (hourly) | `markets/dam/data/supply-demand` (one call per hour) |
 | Matched volume, block orders, price-independent offers and bids | `markets/dam/data/clearing-quantity`, `amount-of-block-buying`, `amount-of-block-selling`, `price-independent-bid`, `price-independent-offer` |

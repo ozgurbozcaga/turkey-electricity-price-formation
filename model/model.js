@@ -26,7 +26,7 @@ const DEF={gasTl:18,gasKwh:10.64,gasEffBest:55,gasEffWorst:40,gasBid:0.9,gasVom:
  co2:0,gasEf:0.202,coalEf:0.341,ligEf:0.40,
  cap:4500,floor:0,
  availAdj:{gas:0,coal:0,lignite:0},
- offerGas:0.6,offerDam:0,sched:'kgup',trade:true,tradeK:1,spread:300,damMode:'water',damWV:0.6,damSpread:0.5,damBase:1,gasMust:3};
+ offerGas:0.6,offerDam:0,demand:'rt',sched:'kgup',trade:true,tradeK:1,spread:300,damMode:'water',damWV:0.6,damSpread:0.5,damBase:1,gasMust:3};
 const PRESETS={base:{}};
 function fx(D,day){return {eur:D.fx.EURTRY[day],usd:D.fx.USDTRY[day]}}
 function gasCost(D,A,day,eff){const th=A.gasTl/(A.gasKwh/1000);return ((th+A.co2*fx(D,day).eur*A.gasEf)/(eff/100)+A.gasVom)*A.gasBid}
@@ -69,7 +69,7 @@ function hour(D,i,A){
  B.sort((a,b)=>a.c0-b.c0||a.c1-b.c1);
  let x=0;B.forEach(b=>{b.x0=x;x+=b.cap;b.x1=x});
  /* demand: domestic consumption inelastic; fixed exports added; priced links bid for exports */
- const cons=f3(D.cons[i]);
+ const cons=f3(A.demand==='lep'&&D.lep?D.lep[i]:D.cons[i]);
  const fixedExp=Math.max(0,-other);
  const Qd=cons+fixedExp;
  const ex2=A.trade?lk.filter(x=>x.p!=null&&x.ntcE>0).map(x=>({k:'export',l:x.l,q:x.ntcE,p:Math.min(A.cap,Math.max(A.floor,x.p-A.spread))})).sort((a,b)=>b.p-a.p):[];

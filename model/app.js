@@ -28,7 +28,7 @@ function kpis(){
  const gm=gasCost(D,A,r.day,(A.gasEffBest+A.gasEffWorst)/2);
  const t=[[`Observed ${TN[TGT]}`,has?money(m,cur):'n/a',has?`per MWh, ${TGT==='ptf'?'day-ahead market':'balancing market'}`:'not published'],['Modelled price',money(r.price,cur),`set by ${nm(r.marg).toLowerCase()}`],
  ['Market vs model',has?`${gap>=0?'+':'−'}${SYM[CUR]}${f0(Math.abs(gap))}`:'n/a',!has?'':Math.abs(gap)<tol?'model explains this hour':gap>0?'market above model':'market below model'],
- ['Demand',`${f1(r.cons)} GW`,`consumption, plus ${f1(r.fixedExp+r.expCleared)} GW exports`],
+ ['Demand',`${f1(r.cons)} GW`,`${A.demand==='lep'?'day-ahead forecast':'consumption'}, plus ${f1(r.fixedExp+r.expCleared)} GW exports`],
  ['Renewables share',`${f0(resShare(r))}%`,'of real-time output, incl. hydro'],['Gas plant cost',money(gm,cur),`mid-fleet, at ${f0((A.gasEffBest+A.gasEffWorst)/2)}% eff.`]];
  $('kpis').innerHTML=t.map(([l,n,s],j)=>{let v=n;if(j===2&&has&&Math.abs(gap)>=0.5)v=`<span class="${gap>0?'up':'dn'}"><span class="tri">${gap>0?'&#9650;':'&#9660;'}</span>${SYM[CUR]}${f0(Math.abs(gap))}</span>`;return `<div class="kpi"><div class="l">${l}</div><div class="num">${v}</div><div class="s">${esc(s)}</div></div>`}).join('');
 }
@@ -97,6 +97,7 @@ const VERS=()=>{const b=clone(DEF);return [
  ['Real-time output, links at actual flows',Object.assign(clone(b),{sched:'rt',trade:false})],
  ['Day-ahead plan (KGÜP), links at actual flows',Object.assign(clone(b),{trade:false})],
  ['Day-ahead plan, links trade on neighbour prices (default)',clone(b)],
+ ['Demand from EPİAŞ’s day-ahead load forecast',Object.assign(clone(b),{demand:'lep'})],
  ['Version 2: every available plant offers at cost',Object.assign(clone(b),{offerGas:1,offerDam:1,gasBid:0.95,damWV:0.7,damSpread:0.15})],
  ['What-if: Bulgaria and Greece links 10× larger',Object.assign(clone(b),{tradeK:10})],
  ['Dam hydro as a price-taker (no water value)',Object.assign(clone(b),{damMode:'fixed'})],
@@ -226,9 +227,9 @@ function buildA(){
 $('atab').addEventListener('input',e=>{const t=e.target;if(t.tagName!=='INPUT'||t.value==='')return;const v=parseFloat(t.value);if(!isFinite(v))return;A[t.id.slice(2)]=v;refresh()});
 document.querySelector('.inl').addEventListener('input',e=>{const t=e.target;if(!t.dataset.av)return;const v=parseFloat(t.value);if(!isFinite(v))return;A.availAdj[t.dataset.av]=v*1;refresh()});
 const seg=(id,attr,fn)=>$(id).addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;fn(b.dataset[attr]);syncSegs();leg1();leg2();refresh()});
-seg('tseg','t',v=>TGT=v);seg('sseg','s',v=>A.sched=v);seg('cseg','c',v=>A.trade=v==='1');seg('xseg','x',v=>CUR=v);
+seg('tseg','t',v=>TGT=v);seg('dseg','d',v=>A.demand=v);seg('sseg','s',v=>A.sched=v);seg('cseg','c',v=>A.trade=v==='1');seg('xseg','x',v=>CUR=v);
 const press=(id,f)=>[...$(id).children].forEach(c=>c.setAttribute('aria-pressed',f(c)));
-function syncSegs(){press('tseg',c=>c.dataset.t===TGT);press('sseg',c=>c.dataset.s===A.sched);press('cseg',c=>(c.dataset.c==='1')===!!A.trade);press('xseg',c=>c.dataset.x===CUR)}
+function syncSegs(){press('tseg',c=>c.dataset.t===TGT);press('sseg',c=>c.dataset.s===A.sched);press('dseg',c=>c.dataset.d===A.demand);press('cseg',c=>(c.dataset.c==='1')===!!A.trade);press('xseg',c=>c.dataset.x===CUR)}
 $('reset').addEventListener('click',()=>{A=clone(DEF);buildA();syncSegs();refresh()});
 function render(){
  $('hr').value=cur;$('hlbl').textContent=hl(cur);

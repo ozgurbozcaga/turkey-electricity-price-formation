@@ -16,6 +16,7 @@ out=dict(start='2026-12-01T00:00+03:00',tz='TRT (UTC+3)',ptf=P['ptf'],smf=P['smf
 # EPIAS DAM aggregate hourly curves (delta-encoded, 10 MW units, see scripts/build_dam_curves.py) and DAM volumes
 L=[l.split('|') for l in open(R+'epias_dam_curves.txt').read().strip().split('\n')]
 V=json.load(open(R+'epias_dam_volumes.json'))
+out['lep']=json.load(open(R+'epias_load_estimation_plan.json'))['lep']
 out['dam']=dict(grid=json.load(open(R+'epias_dam_supply_demand_curves.json'))['grid'],s=[l[3] for l in L],d=[l[4] for l in L],
  cross=[[float(l[1]),int(l[2])] if l[1] else None for l in L],vol=V['matchedVolume'],blk=V['blockSellMatched'],pio=V['priceIndependentOffer'])
 json.dump(out,open('data/processed/hourly_2026-12-01_07.json','w'),separators=(',',':'))
