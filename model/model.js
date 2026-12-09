@@ -26,7 +26,7 @@ const DEF={gasTl:18,gasKwh:10.64,gasEffBest:55,gasEffWorst:40,gasBid:0.9,gasVom:
  co2:0,gasEf:0.202,coalEf:0.341,ligEf:0.40,
  cap:4500,floor:0,
  availAdj:{gas:0,coal:0,lignite:0},
- offerGas:0.6,offerDam:0,demand:'rt',sched:'kgup',trade:true,tradeK:1,spread:300,damMode:'water',damWV:0.6,damSpread:0.5,damBase:1,gasMust:3};
+ offerGas:0.6,offerDam:0,coalMust:0.8,ligMust:0.75,minP:400,demand:'rt',sched:'kgup',trade:true,tradeK:1,spread:300,damMode:'water',damWV:0.6,damSpread:0.5,damBase:1,gasMust:3};
 const PRESETS={base:{}};
 function fx(D,day){return {eur:D.fx.EURTRY[day],usd:D.fx.USDTRY[day]}}
 function gasCost(D,A,day,eff){const th=A.gasTl/(A.gasKwh/1000);return ((th+A.co2*fx(D,day).eur*A.gasEf)/(eff/100)+A.gasVom)*A.gasBid}
@@ -47,9 +47,10 @@ function hour(D,i,A){
   let mn=Infinity;for(let k=day*24;k<day*24+24;k++)mn=Math.min(mn,f3(src.dam[k]));const base=Math.min(h.dam,mn*A.damBase),peak=h.dam-base;
   add('dambase',base,A.ren);const n=3,wv=gmid*A.damWV;for(let j=0;j<n;j++)add('dam',peak/n,Math.max(0,wv*(1+A.damSpread*(2*j/n-1))),Math.min(A.cap,wv*(1+A.damSpread*(2*(j+1)/n-1))),{seg:j})}
  else add('dam',h.dam,A.ren);
- const lcap=Math.max(av('lignite')+A.availAdj.lignite,h.lignite);add('lignite',lcap,ligCost(D,A,day));
+ /* minimum stable output: coal and lignite plants offer part of their capacity (coalMust, ligMust) at a low price (minP) rather than shut down overnight or at weekends; fitted on 3-30 Nov */
+ const lcap=Math.max(av('lignite')+A.availAdj.lignite,h.lignite);add('lignite',lcap*A.ligMust,A.minP,null,{min:1});add('lignite',lcap*(1-A.ligMust),ligCost(D,A,day));
  const ccap=Math.max(av('coal')+A.availAdj.coal,h.coal);
- for(let j=0;j<3;j++){const e0=A.coalEffBest-(A.coalEffBest-A.coalEffWorst)*j/3,e1=A.coalEffBest-(A.coalEffBest-A.coalEffWorst)*(j+1)/3;add('coal',ccap/3,coalCost(D,A,day,e0),coalCost(D,A,day,e1),{seg:j})}
+ const cmin=ccap*A.coalMust;add('coal',cmin,A.minP,null,{min:1});for(let j=0;j<3;j++){const e0=A.coalEffBest-(A.coalEffBest-A.coalEffWorst)*j/3,e1=A.coalEffBest-(A.coalEffBest-A.coalEffWorst)*(j+1)/3;add('coal',(ccap-cmin)/3,coalCost(D,A,day,e0),coalCost(D,A,day,e1),{seg:j})}
  const gcap0=Math.max(av('gas')+A.availAdj.gas,h.gas),must=Math.min(gcap0,A.gasMust);
  add('gasmr',must,A.ren);const gcap=gcap0-must;
  /* auction behaviour: a share offerGas of gas capacity offers at cost; the rest offers on a ramp from the worst plant's cost up to the cap (start-up costs, withholding, plants kept for balancing) */
