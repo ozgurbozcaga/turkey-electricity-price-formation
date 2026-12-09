@@ -6,18 +6,20 @@ Open `docs/index.html` in a browser. It is a single self-contained file with the
 
 ## Headline result
 
-- The default model explains hourly PTF within **325 TL/MWh on average (about €6)**, with a correlation of 0.84. A flat line at the weekly mean (2,946 TL) scores 604. Fitted on six days and scored on the seventh, for every day, the error is 347.
-- Gas set the modelled price in 63 hours, dam hydro (scheduled or spare) in 63, and imported coal in 42. When gas ran above 6 GW, PTF averaged 3,596 TL, close to the cost of a gas plant on the BOTAŞ tariff. Otherwise it averaged 2,584.
-- **Neighbouring markets do not set the Turkish price, unlike in the UK.** Bulgaria and Greece links are about 650 MW in and 500 MW out, against 32 to 56 GW of demand. Net exports averaged 464 MW, 1.1% of consumption. Bulgarian (€363) and Greek (€262) day-ahead prices sat far above PTF (€53) all week. Letting the links trade on price moves the error from 330 to 325 TL. In the UK model the same change halved the error.
-- **The real day-ahead auction is far steeper at the margin than a cost-based merit order.** EPİAŞ's published aggregate curves show only 6 to 10 GW of offers with a price; the rest is offered at any price or arrives as accepted block orders, and bilateral contracts keep 11 to 22 GW of consumption out of the auction. In the published curves, 1 GW more demand would have lifted PTF by a median of about 490 TL; in the model, by about 30 TL.
+- The default model (v3) explains hourly PTF within **280 TL/MWh on average (about €5)**, with a correlation of 0.86. A flat line at the weekly mean (2,946 TL) scores 604. Fitted on six days and scored on the seventh, for every day, the error is also 280, and the same settings win in every fold.
+- **Modelling how plants offer into the auction mattered most.** Version 2 offered every available plant at cost (error 325). EPİAŞ's published auction curves show only 2 to 3 GW offered above PTF on average, against about 20 GW of spare capacity in that model. In v3, 40% of gas capacity and all unused reservoir capacity are held back and offer on a ramp up to the 4,500 TL cap. Netting bilateral contracts out of the auction on its own changes nothing: if every plant offered at cost, the auction and the whole-system merit order clear at the same price.
+- Gas set the modelled price in 57 hours, dam hydro (scheduled or unused) in 63, imported coal in 47. When gas ran above 6 GW, PTF averaged 3,596 TL, close to the cost of a gas plant on the BOTAŞ tariff. Otherwise it averaged 2,584.
+- **Neighbouring markets do not set the Turkish price, unlike in the UK.** Bulgaria and Greece links are about 650 MW in and 500 MW out, against 32 to 56 GW of demand. Bulgarian (€363) and Greek (€262) day-ahead prices sat far above PTF (€53) all week, so the links run flat out towards Europe as about 0.5 GW of extra demand. Treating them that way moves the error from 309 to 280 TL, but an import offer sets the price in only 1 hour and an export bid in none.
+- **Plant-level day-ahead bids are not public.** The hourly aggregate auction curves are, and they still look steeper at the margin than the model: 1 GW more demand lifts PTF by a median of about 490 TL in the published curves, against about 50 TL in the model. The published figure overstates it, because accepted block orders sit at 0 TL and more blocks would clear if demand rose.
 
 | Version | MAE vs PTF (TL) | r | MAE vs SMF (TL) | r |
 |---|---:|---:|---:|---:|
-| Real-time output, links at actual flows | 378 | 0.76 | 761 | 0.58 |
-| KGÜP day-ahead plan, links at actual flows | 330 | 0.83 | 737 | 0.67 |
-| **KGÜP, links trade on neighbour prices (default)** | **325** | **0.84** | 703 | 0.70 |
-| What-if: Bulgaria and Greece links 10× larger | 598 | 0.89 | 744 | 0.75 |
-| Dam hydro as a price-taker | 338 | 0.81 | 724 | 0.69 |
+| Real-time output, links trade | 387 | 0.76 | 701 | 0.59 |
+| KGÜP day-ahead plan, links at actual flows | 309 | 0.84 | 723 | 0.67 |
+| **KGÜP, links trade on neighbour prices (default)** | **280** | **0.86** | 674 | 0.69 |
+| Version 2: every available plant offers at cost | 325 | 0.84 | 708 | 0.70 |
+| What-if: Bulgaria and Greece links 10× larger | 691 | 0.80 | 650 | 0.66 |
+| Dam hydro as a price-taker | 298 | 0.84 | 689 | 0.68 |
 
 The figures come from `node scripts/fit.js`. Run `node scripts/calibrate.js` for the grid search and leave-one-day-out check.
 
@@ -25,9 +27,9 @@ The figures come from `node scripts/fit.js`. Run `node scripts/calibrate.js` for
 
 - **Must-run supply.** Wind, solar, run-of-river, geothermal and biomass enter at their output, at zero cost. By default that output is the final day-ahead production plan (KGÜP); real-time output is an option.
 - **Thermal plant.** Lignite, imported coal and gas enter at the higher of available capacity (EAK) and output.
-- **Gas.** BOTAŞ power tariff of 18 TL/Sm³, which is 1,692 TL/MWh at the tariff's 10.64 kWh/Sm³ basis. Efficiency ramps from 55% to 40% gross across four blocks. A fitted 3 GW runs regardless of price (cogeneration and industrial sites). The rest bids at a fitted 95% of full cost.
+- **Gas.** BOTAŞ power tariff of 18 TL/Sm³, which is 1,692 TL/MWh at the tariff's 10.64 kWh/Sm³ basis. Efficiency ramps from 55% to 40% gross across four blocks. A fitted 3 GW runs regardless of price (cogeneration and industrial sites). Of the rest, a fitted 60% of available capacity offers at 90% of full cost; the other 40% is held back and offers on a ramp from the worst plant's cost up to the cap.
 - **Imported coal.** API2 less a fitted $30/t, at 6,000 kcal/kg and 41% to 34% efficiency. Lignite is a guessed 1,600 TL/MWh.
-- **Dam hydro.** The day's lowest scheduled output is base flow. Output above it bids a fitted water value of 70% of a mid-fleet gas plant's cost, in three tranches. Unused available reservoir capacity offers at gas cost.
+- **Dam hydro.** The day's lowest scheduled output is base flow. Output above it offers on a ramp around a fitted water value of 60% of a mid-fleet gas plant's cost, spread ±50%. Unused available reservoir capacity offers on a ramp from gas cost up to the cap.
 - **Neighbours.** Bulgaria and Greece offer imports at their price plus 300 TL, and bid for exports at it less 300 TL, up to published line capacity. Other borders (Georgia, Nakhchivan, Iraq, Syria) stay at their actual net flow.
 - **Demand and cap.** Demand is real-time consumption, price-inelastic. The price is capped at EPDK's 4,500 TL/MWh.
 - **Carbon.** Zero by default. The TR ETS pilot has no surrender obligation in 2026. The value is editable.

@@ -109,7 +109,7 @@ a{color:var(--mint)}
 <body>
 <div class="app">
 <nav class="side" aria-label="Sections">
- <div class="brand">TÜRKİYE PRICE MONITOR<small>Dec 2026 · v2</small></div>
+ <div class="brand">TÜRKİYE PRICE MONITOR<small>Dec 2026 · v3</small></div>
  <div class="nav"><a href="#s-curve" data-s="curve" aria-current="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 20h18M5 16l4-5 4 3 6-8"/></svg>Merit order</a><a href="#s-dam" data-s="dam"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 20h18M4 17h4v-4h4v-4h4V5h4"/></svg>Market bids</a><a href="#s-week" data-s="week"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="17" rx="2"/><path d="M3 9h18M8 2v4M16 2v4"/></svg>The week</a><a href="#s-links" data-s="links"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16M14 6l6 6-6 6M10 18l-6-6 6-6"/></svg>Neighbours</a><a href="#s-fit" data-s="fit"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>Model fit</a><a href="#s-assume" data-s="assume"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M5 19l2-2M17 7l2-2"/></svg>Inputs</a><a href="#s-method" data-s="method"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3h10l4 4v14H5z"/><path d="M9 11h6M9 15h6"/></svg>Method</a></div>
  <div class="foot">Türkiye, 1 to 7 December 2026, hourly (TRT, UTC+3).<br>Data: EPİAŞ, BOTAŞ, TCMB, Energy-Charts.<br><a href="https://github.com/ozgurbozcaga/turkey-electricity-price-formation">Code and data on GitHub</a></div>
 </nav>
@@ -206,20 +206,21 @@ a{color:var(--mint)}
   <h3>How the curves are built</h3>
   <ul>
    <li><b>Supply quantities.</b> Wind, solar, run-of-river, geothermal and biomass enter at their output, at zero cost. The default uses EPİAŞ's final day-ahead production plan (KGÜP), because that is what the day-ahead auction cleared against; switch to real-time output to compare. Lignite, imported coal and gas enter at their available capacity (EAK) or their output, whichever is higher.</li>
-   <li><b>Gas.</b> Cost = BOTAŞ power tariff (18 TL/Sm³ = 1,692 TL/MWh of gas) ÷ efficiency + O&amp;M. Efficiency ramps from 55% to 40% (gross) across four blocks. A fitted 3 GW of gas runs regardless of price (cogeneration and industrial sites), and the rest bids at a fitted 95% of full cost. EPİAŞ's spot gas reference price (GRF) was 25,700 to 27,700 TL per 1,000 Sm³ this week, well above the tariff, so plants buy from BOTAŞ.</li>
+   <li><b>Gas.</b> Cost = BOTAŞ power tariff (18 TL/Sm³ = 1,692 TL/MWh of gas) ÷ efficiency + O&amp;M. Efficiency ramps from 55% to 40% (gross) across four blocks. A fitted 3 GW of gas runs regardless of price (cogeneration and industrial sites). Of the rest, a fitted 60% of available capacity offers at 90% of full cost. The other 40% is held back: it offers on a ramp from the worst plant's cost up to the price cap (start-up costs, plants without gas booked, plants kept for the balancing market). EPİAŞ's spot gas reference price (GRF) was 25,700 to 27,700 TL per 1,000 Sm³ this week, well above the tariff, so plants buy from BOTAŞ.</li>
    <li><b>Imported coal.</b> API2 less a fitted $30/t (Turkish plants buy Russian, Colombian and South African coal below the Rotterdam benchmark), at 6,000 kcal/kg, 41% to 34% efficiency.</li>
    <li><b>Lignite.</b> Mine-mouth plants at a guessed 1,600 TL/MWh. They are inframarginal in every hour, so the exact figure barely matters.</li>
-   <li><b>Dam hydro.</b> The day's lowest scheduled output runs as base flow. Output above it offers at a water value, a fitted 70% of a mid-fleet gas plant's cost, in three tranches. Available but unscheduled reservoir capacity offers at gas cost.</li>
+   <li><b>Dam hydro.</b> The day's lowest scheduled output runs as base flow. Output above it offers on a ramp around a water value, a fitted 60% of a mid-fleet gas plant's cost, spread ±50% (different reservoirs value water differently). Available but unscheduled reservoir capacity offers on a ramp from gas cost up to the cap, because releasing it would draw down water that operators are saving.</li>
    <li><b>Neighbours.</b> Bulgaria and Greece can import at their day-ahead price plus a 300 TL spread, or export at it less the spread, up to the published line capacity. Other borders (Georgia, Nakhchivan, Iraq and Syria, mostly isolated-island supply) stay at their actual net flow.</li>
    <li><b>Demand and cap.</b> Real-time consumption is price-inelastic and already net of rooftop and unlicensed solar. The price is capped at EPDK's 4,500 TL/MWh limit, in force since 4 April 2026.</li>
   </ul>
   <h3>What the fit says</h3>
   <ul>
-   <li>Against PTF the default model is off by 325 TL/MWh on average (about €6), with a correlation of 0.84. A flat line at the weekly average PTF is off by 604. Fitted on six days and scored on the seventh, for every day, the error is 347.</li>
-   <li>Using KGÜP rather than real-time output helps the most: error falls from 378 to 330. Treating dam hydro as a price-setter with a water value, rather than a price-taker, takes it from 338 to 325.</li>
+   <li>Against PTF the default model is off by 280 TL/MWh on average (about €5), with a correlation of 0.86. A flat line at the weekly average PTF is off by 604. Fitted on six days and scored on the seventh, for every day, the error is also 280, and the same settings win in every fold.</li>
+   <li><b>Modelling how plants offer into the auction helped most.</b> Version 2 offered every available plant at cost (error 325). EPİAŞ's published auction curves show only 2 to 3 GW of offers above PTF on average, against about 20 GW of spare capacity in that model. Holding back 40% of gas capacity and all unused reservoir capacity to prices up to the cap brings the error to 280. Netting out bilateral contracts on its own would change nothing: if every plant offered at cost, the auction would clear at the same price as the whole-system merit order. What matters is how much capacity is actually offered, and at what price.</li>
+   <li>Using KGÜP rather than real-time output also helps: error falls from 387 to 280.</li>
    <li>The two regimes are clear. When gas ran above 6 GW (60 hours, mostly weekday peaks) PTF averaged 3,596 TL, close to gas cost. Otherwise it averaged 2,584, with imported coal and dam hydro setting the price.</li>
    <li>The largest misses are early on Monday 7 December. After a mild, windy Sunday, PTF fell to 350 to 600 TL at 02:00 to 05:00 while coal still ran at its minimum. The model has no minimum-stable-generation constraints, so it cannot price that surplus.</li>
-   <li>The real auction is far steeper at the margin than the model. In the published curves, 1 GW more demand would have lifted PTF by a median of about 490 TL; in the model, by about 30 TL. Only 6 to 10 GW of offers carry a price at all: most supply is offered at any price or arrives as accepted block orders, and bilateral contracts take 11 to 22 GW out of the auction. That is why the model's smooth cost stack misses the sharpest swings.</li>
+   <li>The real auction still looks steeper at the margin than the model. In the published curves, 1 GW more demand would have lifted PTF by a median of about 490 TL; in the model, by about 50 TL (30 in version 2). The published figure overstates it: more block orders would be accepted if demand rose, and rejected blocks are not published. Only 6 to 10 GW of offers carry a price at all: most supply is offered at any price or arrives as accepted block orders, and bilateral contracts take 11 to 22 GW out of the auction. That is why a smooth cost stack misses the sharpest swings.</li>
    <li>SMF, the balancing price, ran about 350 TL above PTF on average and is noisier. The model is built for the day-ahead market.</li>
   </ul>
   <h3>Data used, and what is not public</h3>
@@ -258,20 +259,21 @@ const FUELS=[
  {k:'coal',n:'Imported coal',s:'Imp. coal',c:'#9a98c4'},
  {k:'imports',n:'Imports',s:'Imports',c:'#7d9cf0'},
  {k:'gas',n:'Natural gas',s:'Gas',c:'#ff9a52'},
+ {k:'gasx',n:'Gas, held back (offered up to the cap)',s:'Gas held',c:'#c96a2e'},
  {k:'gasmr',n:'Gas, must-run (CHP, take-or-pay)',s:'Gas MR',c:'#ffc49a'},
- {k:'damx',n:'Dam hydro, spare',s:'Dam spare',c:'#2f36b8'},
+ {k:'damx',n:'Dam hydro, unused (offered up to the cap)',s:'Dam spare',c:'#2f36b8'},
  {k:'oil',n:'Fuel oil & other',s:'Oil',c:'#d9407f'},
  {k:'exports',n:'Export bids',s:'Export bid',c:'#d9e1ec'},
  {k:'cap',n:'Price cap',s:'Cap',c:'#fa394e'}];
 const LINKNAME={BG:'Bulgaria',GR:'Greece',OTH:'Other borders (Georgia, Nakhchivan, Iraq, Syria)'};
 /* gas: BOTAS tariff in TL per Sm3 at 9155 kcal/Sm3 gross = 10.64 kWh */
-const DEF={gasTl:18,gasKwh:10.64,gasEffBest:55,gasEffWorst:40,gasBid:0.95,gasVom:110,
+const DEF={gasTl:18,gasKwh:10.64,gasEffBest:55,gasEffWorst:40,gasBid:0.9,gasVom:110,
  api2:134,freight:-30,coalKcal:6000,coalEffBest:41,coalEffWorst:34,coalVom:150,
  lignite:1600,ren:0,nuclear:300,oil:5200,damSpare:1.0,
  co2:0,gasEf:0.202,coalEf:0.341,ligEf:0.40,
  cap:4500,floor:0,
  availAdj:{gas:0,coal:0,lignite:0},
- sched:'kgup',trade:true,tradeK:1,spread:300,damMode:'water',damWV:0.7,damSpread:0.15,damBase:1,gasMust:3};
+ offerGas:0.6,offerDam:0,sched:'kgup',trade:true,tradeK:1,spread:300,damMode:'water',damWV:0.6,damSpread:0.5,damBase:1,gasMust:3};
 const PRESETS={base:{}};
 function fx(D,day){return {eur:D.fx.EURTRY[day],usd:D.fx.USDTRY[day]}}
 function gasCost(D,A,day,eff){const th=A.gasTl/(A.gasKwh/1000);return ((th+A.co2*fx(D,day).eur*A.gasEf)/(eff/100)+A.gasVom)*A.gasBid}
@@ -290,16 +292,19 @@ function hour(D,i,A){
  if(A.damMode==='water'){
   /* base flow: the day's lowest scheduled dam output runs whatever the price (irrigation, minimum flows); output above it bids a water value tied to gas */
   let mn=Infinity;for(let k=day*24;k<day*24+24;k++)mn=Math.min(mn,f3(src.dam[k]));const base=Math.min(h.dam,mn*A.damBase),peak=h.dam-base;
-  add('dambase',base,A.ren);const n=3;for(let j=0;j<n;j++)add('dam',peak/n,gmid*A.damWV*(1+A.damSpread*(j-1)),null,{seg:j})}
+  add('dambase',base,A.ren);const n=3,wv=gmid*A.damWV;for(let j=0;j<n;j++)add('dam',peak/n,Math.max(0,wv*(1+A.damSpread*(2*j/n-1))),Math.min(A.cap,wv*(1+A.damSpread*(2*(j+1)/n-1))),{seg:j})}
  else add('dam',h.dam,A.ren);
  const lcap=Math.max(av('lignite')+A.availAdj.lignite,h.lignite);add('lignite',lcap,ligCost(D,A,day));
  const ccap=Math.max(av('coal')+A.availAdj.coal,h.coal);
  for(let j=0;j<3;j++){const e0=A.coalEffBest-(A.coalEffBest-A.coalEffWorst)*j/3,e1=A.coalEffBest-(A.coalEffBest-A.coalEffWorst)*(j+1)/3;add('coal',ccap/3,coalCost(D,A,day,e0),coalCost(D,A,day,e1),{seg:j})}
  const gcap0=Math.max(av('gas')+A.availAdj.gas,h.gas),must=Math.min(gcap0,A.gasMust);
  add('gasmr',must,A.ren);const gcap=gcap0-must;
- for(let j=0;j<4;j++){const e0=A.gasEffBest-(A.gasEffBest-A.gasEffWorst)*j/4,e1=A.gasEffBest-(A.gasEffBest-A.gasEffWorst)*(j+1)/4;add('gas',gcap/4,gasCost(D,A,day,e0),gasCost(D,A,day,e1),{seg:j})}
+ /* auction behaviour: a share offerGas of gas capacity offers at cost; the rest offers on a ramp from the worst plant's cost up to the cap (start-up costs, withholding, plants kept for balancing) */
+ const gc=gcap*A.offerGas,gw=gcap-gc;
+ for(let j=0;j<4;j++){const e0=A.gasEffBest-(A.gasEffBest-A.gasEffWorst)*j/4,e1=A.gasEffBest-(A.gasEffBest-A.gasEffWorst)*(j+1)/4;add('gas',gc/4,gasCost(D,A,day,e0),gasCost(D,A,day,e1),{seg:j})}
+ add('gasx',gw,gasCost(D,A,day,A.gasEffWorst),A.cap);
  const damSpare=Math.max(0,av('dam')-h.dam);
- add('damx',damSpare,Math.min(A.cap,gmid*A.damSpare));
+ add('damx',damSpare*A.offerDam,Math.min(A.cap,gmid*A.damSpare));add('damx',damSpare*(1-A.offerDam),Math.min(A.cap,gmid*A.damSpare),A.cap,{ramp:1});
  add('oil',Math.max(av('oil'),h.oil,0.05),A.oil);
  /* links: Bulgaria and Greece can trade on price; other borders (Georgia, Nakhchivan, Iraq, Syria islands) stay at actual flows */
  const L=D.links,net=f3(L.net[i]),ex=D.fx.EURTRY[day];
@@ -437,6 +442,7 @@ const VERS=()=>{const b=clone(DEF);return [
  ['Real-time output, links at actual flows',Object.assign(clone(b),{sched:'rt',trade:false})],
  ['Day-ahead plan (KGÜP), links at actual flows',Object.assign(clone(b),{trade:false})],
  ['Day-ahead plan, links trade on neighbour prices (default)',clone(b)],
+ ['Version 2: every available plant offers at cost',Object.assign(clone(b),{offerGas:1,offerDam:1,gasBid:0.95,damWV:0.7,damSpread:0.15})],
  ['What-if: Bulgaria and Greece links 10× larger',Object.assign(clone(b),{tradeK:10})],
  ['Dam hydro as a price-taker (no water value)',Object.assign(clone(b),{damMode:'fixed'})],
  ['Your current settings',null]]};
@@ -497,7 +503,7 @@ function damPanel(){
  const rows=[['Cleared in the auction',`${f1(h.vol)} GW`],['Consumption settled outside it (bilateral contracts)',`${f1(h.bil)} GW`],['Offered at any price',`${f1(h.pio)} GW`],['Accepted block offers, shown at 0',`${f1(h.blk)} GW`],['Offers with a price, 0 to cap',`${f1(h.sPriced)} GW`],['Bids with a price, 0 to cap',`${f1(h.dPriced)} GW`],['Price rise for 1 GW more demand: market',up(h.upM)],['Same, in the model',up(h.upMod)]];
  $('dmtab').tBodies[0].innerHTML=rows.map(([a,b])=>`<tr><td>${a}</td><td class="n">${b}</td></tr>`).join('');
  const ok=h.cr!=null;
- $('dfind').textContent=(ok?`The published curves cross at ${money(h.cr[0],cur)}, against a PTF of ${money(h.ptf,cur)}. `:`Bids at the cap exceeded every offer, so the curves never cross and PTF settled at the cap. `)+`Only ${f1(h.sPriced)} GW of offers carried a price this hour, so the auction is steep at the margin. Across the week, 1 GW more demand would have lifted PTF by a median ${money(DAMW.m,cur)} in the real curves, against ${money(DAMW.mod,cur)} in the model, whose merit order treats every available plant as offering at cost.`;
+ $('dfind').textContent=(ok?`The published curves cross at ${money(h.cr[0],cur)}, against a PTF of ${money(h.ptf,cur)}. `:`Bids at the cap exceeded every offer, so the curves never cross and PTF settled at the cap. `)+`Only ${f1(h.sPriced)} GW of offers carried a price this hour, so the auction is steep at the margin. Across the week, 1 GW more demand would have lifted PTF by a median ${money(DAMW.m,cur)} in the real curves, against ${money(DAMW.mod,cur)} in the model. The published figure overstates it, because more block orders would be accepted if demand rose.`;
 }
 let DAMW={m:0,mod:0};
 function damWeek(){const a=[],b=[];for(let i=0;i<N;i++){const h=damH(i);if(h.upM!=null)a.push(h.upM);if(h.upMod!=null)b.push(h.upMod)}const md=x=>{x.sort((p,q)=>p-q);return x[x.length>>1]||0};DAMW={m:md(a),mod:md(b)}}
@@ -527,7 +533,7 @@ ws.addEventListener('pointerdown',e=>{drag=true;pick(e)});ws.addEventListener('p
 function headline(){
  const cnt={};res.forEach(r=>cnt[r.marg]=(cnt[r.marg]||0)+1);const st=stats(res,obs());
  const dam=(cnt.dam||0)+(cnt.damx||0),nb=(cnt.imports||0)+(cnt.exports||0);
- $('title').textContent=`Gas set Türkiye's modelled price in ${cnt.gas||0} of 168 hours, imported coal in ${cnt.coal||0} and dam hydro in ${dam}; Bulgaria and Greece ${nb?'in '+nb:'in none'}. The model tracks the ${TN[TGT]} within ${SYM[CUR]}${f0(st.mae)} a MWh on average.`;
+ $('title').textContent=`Gas set Türkiye's modelled price in ${(cnt.gas||0)+(cnt.gasx||0)} of 168 hours, imported coal in ${cnt.coal||0} and dam hydro in ${dam}; Bulgaria and Greece ${nb?'in '+nb:'in none'}. The model tracks the ${TN[TGT]} within ${SYM[CUR]}${f0(st.mae)} a MWh on average.`;
  $('cnote').textContent='Blocks are each source’s output or available capacity this hour at its marginal cost, cheapest first. Faded blocks lie beyond the clearing point.';
  $('barnote').textContent='Real-time output this hour, GW (EPİAŞ).';
 }
@@ -539,6 +545,8 @@ const AS=[
  ['gasVom','Gas variable O&M','TL/MWh','About €2/MWh','t-est'],
  ['gasBid','Gas plants bid at','× cost','Fitted: share of full BOTAŞ-tariff cost that gas plants offer at','t-fit'],
  ['gasMust','Gas must-run (CHP, industrial)','GW','Fitted; gas never fell below about 1.9 GW all week','t-fit'],
+ ['offerGas','Gas capacity offered at cost','share','Fitted: the rest is held back and offers on a ramp up to the price cap. EPİAŞ’s auction curves show only 2 to 3 GW offered above PTF','t-fit'],
+ ['offerDam','Unused reservoir capacity offered at gas cost','share','Fitted: the rest offers on a ramp from gas cost up to the cap','t-fit'],
  ['api2','Imported coal, API2 benchmark','$/t','ICE API2 front months, 30 Nov to 7 Dec ($131.80 to $136.40)','t-est'],
  ['freight','Turkish delivered coal vs API2','$/t','Fitted: Turkish plants buy Russian, Colombian and South African coal below the Rotterdam benchmark','t-fit'],
  ['coalKcal','Coal energy content','kcal/kg','API2 basis (6,000 NAR)','t-src'],
@@ -548,8 +556,8 @@ const AS=[
  ['lignite','Lignite and local coal variable cost','TL/MWh','Mine-mouth fuel cost; no public price','t-est'],
  ['co2','Carbon price','€/t','Türkiye ETS pilot 2026: reporting only, no surrender obligation. Set to an EU price to test a CBAM-style cost.','t-src'],
  ['oil','Fuel oil and other thermal','TL/MWh','Tiny volumes','t-est'],
- ['damWV','Dam hydro water value','× gas cost','Fitted: dam output above the day’s base flow offers at this share of a mid-fleet gas plant’s cost','t-fit'],
- ['damSpread','Water-value spread across dams','±share','Three tranches of dam output, cheaper to dearer','t-est'],
+ ['damWV','Dam hydro water value','× gas cost','Fitted: dam output above the day’s base flow offers around this share of a mid-fleet gas plant’s cost','t-fit'],
+ ['damSpread','Water-value spread across dams','±share','Fitted: dam offers ramp from (1 − spread) to (1 + spread) × water value','t-fit'],
  ['damSpare','Unused dam capacity priced at','× gas cost','Available but unscheduled reservoir capacity','t-est'],
  ['tradeK','Link capacity that trades on price','× published','1 = Bulgaria and Greece links up to their published capacity (BG 432 in / 334 out, GR 216 in / 166 out MW)','t-src'],
  ['spread','Cross-border trading spread','TL/MWh','Capacity auction cost, losses and risk','t-est'],
@@ -580,7 +588,7 @@ $('prev').addEventListener('click',()=>go(cur-1));$('next').addEventListener('cl
 const IPLAY='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13a1 1 0 0 0 1.5.86l10.4-6.5a1 1 0 0 0 0-1.72L9.5 4.64A1 1 0 0 0 8 5.5z"/></svg>',IPAUSE='<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="5" width="4.2" height="14" rx="1.2"/><rect x="13.8" y="5" width="4.2" height="14" rx="1.2"/></svg>';const setPlay=on=>{const b=$('play');b.innerHTML=on?IPAUSE:IPLAY;b.setAttribute('aria-label',on?'Pause':'Play');b.title=on?'Pause':'Play';b.setAttribute('aria-pressed',on)};
 $('play').addEventListener('click',()=>{if(timer){clearInterval(timer);timer=null;setPlay(false)}else{timer=setInterval(()=>go((cur+1)%N),450);setPlay(true)}});
 document.addEventListener('keydown',e=>{if(e.target.tagName==='INPUT')return;if(e.key==='ArrowLeft')go(cur-1);if(e.key==='ArrowRight')go(cur+1)});
-$('nbfind').innerHTML="<h3>Do neighbours set T\u00fcrkiye's price? No, unlike in the UK.</h3>\n<ul>\n <li><b>The links are tiny.</b> Published capacity to Bulgaria and Greece is about 650 MW in and 500 MW out, against 32 to 56 GW of demand. Net exports over all borders averaged 464 MW, 1.1% of consumption. GB's continental links total about 9 GW against roughly 30 GW of demand.</li>\n <li><b>The prices are far apart and never cross.</b> PTF averaged \u20ac53/MWh. Energy-Charts shows Bulgaria at \u20ac363 and Greece at \u20ac262 on average, and Bulgaria was above PTF in all 168 hours. With that gap, the links simply run flat out towards Europe. They shift demand slightly but never set the Turkish price.</li>\n <li><b>Letting the links trade on price barely changes the fit:</b> 330 TL with links at actual flows, 325 with trading. In the UK the same change cut the error by half. A what-if with Bulgaria and Greece links 10 times larger pulls Turkish prices towards Europe and worsens the fit to 598.</li>\n <li><b>What anchors PTF instead</b> is domestic: the regulated BOTA\u015e gas tariff, imported-coal costs, reservoir hydro's water value and the 4,500 TL cap.</li>\n <li><b>One inconsistency to flag.</b> EP\u0130A\u015e's explicit auctions sold only 0 to 130 MW of T\u00fcrkiye-to-Bulgaria capacity, at 150 to 470 TL/MWh (\u20ac3 to \u20ac8). That is far below the \u20ac300 price gap Energy-Charts implies. Either exports were held back administratively, or the Bulgarian and Greek prices for this week need a second source. The conclusion holds either way, because the links are too small to matter.</li>\n</ul>\n";
+$('nbfind').innerHTML="<h3>Do neighbours set T\u00fcrkiye's price? No, unlike in the UK.</h3>\n<ul>\n <li><b>The links are tiny.</b> Published capacity to Bulgaria and Greece is about 650 MW in and 500 MW out, against 32 to 56 GW of demand. Net exports over all borders averaged 464 MW, 1.1% of consumption. GB's continental links total about 9 GW against roughly 30 GW of demand.</li>\n <li><b>The prices are far apart and never cross.</b> PTF averaged \u20ac53/MWh. Energy-Charts shows Bulgaria at \u20ac363 and Greece at \u20ac262 on average, and Bulgaria was above PTF in all 168 hours. With that gap, the links simply run flat out towards Europe. They shift demand slightly but never set the Turkish price.</li>\n <li><b>The links add a little demand but never set the price.</b> Letting them trade on price runs them flat out towards Europe, about 0.5 GW of export demand, and the error moves from 309 TL (links at actual flows) to 280. The modelled price is set by an import offer in 1 hour of 168, by an export bid in none. In the UK, the links set the price outright. A what-if with Bulgaria and Greece links 10 times larger pulls Turkish prices towards Europe and worsens the fit to 691.</li>\n <li><b>What anchors PTF instead</b> is domestic: the regulated BOTA\u015e gas tariff, imported-coal costs, reservoir hydro's water value and the 4,500 TL cap.</li>\n <li><b>One inconsistency to flag.</b> EP\u0130A\u015e's explicit auctions sold only 0 to 130 MW of T\u00fcrkiye-to-Bulgaria capacity, at 150 to 470 TL/MWh (\u20ac3 to \u20ac8). That is far below the \u20ac300 price gap Energy-Charts implies. Either exports were held back administratively, or the Bulgarian and Greek prices for this week need a second source. The conclusion holds either way, because the links are too small to matter.</li>\n</ul>\n";
 buildA();syncSegs();leg1();leg2();refresh();
 const navA=[...document.querySelectorAll('.nav a')];const secs=navA.map(a=>document.getElementById(a.getAttribute('href').slice(1)));
 const spy=()=>{let k=0;secs.forEach((e,j)=>{if(e&&e.getBoundingClientRect().top<window.innerHeight*0.35)k=j});navA.forEach((a,j)=>a.setAttribute('aria-current',j===k))};

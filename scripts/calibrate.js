@@ -1,15 +1,14 @@
-/* Grid search of the fitted parameters against PTF, with leave-one-day-out validation. node scripts/calibrate.js */
+/* Grid search of the fitted parameters against PTF, with leave-one-day-out validation. node scripts/calibrate.js
+   Each grid point is scored once per day, then folds reuse those scores. */
 const M=require('../model/model.js');const {D}=require('./fit.js');
 const base=JSON.parse(JSON.stringify(M.DEF));
-const cache=new Map();
-const err=(o,days)=>{const A=Object.assign({},base,o);let ae=0,n=0;for(const d of days)for(let h=0;h<24;h++){const i=d*24+h;ae+=Math.abs(M.hour(D,i,A).price-D.ptf[i]);n++}return ae/n};
 const grid=[];
-for(const gasBid of [0.8,0.85,0.9,0.95,1])for(const gasMust of [2,3,4])for(const freight of [-50,-40,-30,-20,-10,0])for(const damWV of [0.5,0.6,0.7,0.8])grid.push({gasBid,gasMust,freight,damWV});
-const all=[0,1,2,3,4,5,6];
-const best=days=>grid.map(g=>[err(g,days),g]).sort((a,b)=>a[0]-b[0])[0];
+for(const offerGas of [0.4,0.5,0.6,0.7,0.8,1])for(const offerDam of [0,0.5,1])for(const gasBid of [0.9,0.95,1])for(const damWV of [0.6,0.7,0.8])for(const damSpread of [0.15,0.3,0.5])for(const gasMust of [2,3,4])grid.push({offerGas,offerDam,gasBid,damWV,damSpread,gasMust});
+const dayErr=o=>{const A=Object.assign({},base,o);const d=new Array(7).fill(0);for(let i=0;i<168;i++)d[Math.floor(i/24)]+=Math.abs(M.hour(D,i,A).price-D.ptf[i])/24;return d};
 if(require.main===module){
-const b=best(all);console.log('in-sample best',b[0].toFixed(0),JSON.stringify(b[1]));
-let lo=0;for(const d of all){const g=best(all.filter(x=>x!==d))[1];const e=err(g,[d]);lo+=e;console.log('day',d+1,'held out',e.toFixed(0),JSON.stringify(g))}
-console.log('leave-one-day-out MAE',(lo/7).toFixed(0));
+ const E=grid.map(dayErr),mean=(e,skip)=>e.reduce((s,v,d)=>d===skip?s:s+v,0)/(skip==null?7:6);
+ let bi=0;E.forEach((e,j)=>{if(mean(e)<mean(E[bi]))bi=j});console.log('in-sample best',mean(E[bi]).toFixed(0),JSON.stringify(grid[bi]));
+ let lo=0;for(let d=0;d<7;d++){let b=0;E.forEach((e,j)=>{if(mean(e,d)<mean(E[b],d))b=j});lo+=E[b][d];console.log('day',d+1,'held out',E[b][d].toFixed(0),JSON.stringify(grid[b]))}
+ console.log('leave-one-day-out MAE',(lo/7).toFixed(0));
 }
-module.exports={err,grid,best};
+module.exports={grid,dayErr};

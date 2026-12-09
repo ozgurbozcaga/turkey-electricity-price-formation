@@ -12,20 +12,21 @@ const FUELS=[
  {k:'coal',n:'Imported coal',s:'Imp. coal',c:'#9a98c4'},
  {k:'imports',n:'Imports',s:'Imports',c:'#7d9cf0'},
  {k:'gas',n:'Natural gas',s:'Gas',c:'#ff9a52'},
+ {k:'gasx',n:'Gas, held back (offered up to the cap)',s:'Gas held',c:'#c96a2e'},
  {k:'gasmr',n:'Gas, must-run (CHP, take-or-pay)',s:'Gas MR',c:'#ffc49a'},
- {k:'damx',n:'Dam hydro, spare',s:'Dam spare',c:'#2f36b8'},
+ {k:'damx',n:'Dam hydro, unused (offered up to the cap)',s:'Dam spare',c:'#2f36b8'},
  {k:'oil',n:'Fuel oil & other',s:'Oil',c:'#d9407f'},
  {k:'exports',n:'Export bids',s:'Export bid',c:'#d9e1ec'},
  {k:'cap',n:'Price cap',s:'Cap',c:'#fa394e'}];
 const LINKNAME={BG:'Bulgaria',GR:'Greece',OTH:'Other borders (Georgia, Nakhchivan, Iraq, Syria)'};
 /* gas: BOTAS tariff in TL per Sm3 at 9155 kcal/Sm3 gross = 10.64 kWh */
-const DEF={gasTl:18,gasKwh:10.64,gasEffBest:55,gasEffWorst:40,gasBid:0.95,gasVom:110,
+const DEF={gasTl:18,gasKwh:10.64,gasEffBest:55,gasEffWorst:40,gasBid:0.9,gasVom:110,
  api2:134,freight:-30,coalKcal:6000,coalEffBest:41,coalEffWorst:34,coalVom:150,
  lignite:1600,ren:0,nuclear:300,oil:5200,damSpare:1.0,
  co2:0,gasEf:0.202,coalEf:0.341,ligEf:0.40,
  cap:4500,floor:0,
  availAdj:{gas:0,coal:0,lignite:0},
- sched:'kgup',trade:true,tradeK:1,spread:300,damMode:'water',damWV:0.7,damSpread:0.15,damBase:1,gasMust:3};
+ offerGas:0.6,offerDam:0,sched:'kgup',trade:true,tradeK:1,spread:300,damMode:'water',damWV:0.6,damSpread:0.5,damBase:1,gasMust:3};
 const PRESETS={base:{}};
 function fx(D,day){return {eur:D.fx.EURTRY[day],usd:D.fx.USDTRY[day]}}
 function gasCost(D,A,day,eff){const th=A.gasTl/(A.gasKwh/1000);return ((th+A.co2*fx(D,day).eur*A.gasEf)/(eff/100)+A.gasVom)*A.gasBid}
@@ -44,16 +45,19 @@ function hour(D,i,A){
  if(A.damMode==='water'){
   /* base flow: the day's lowest scheduled dam output runs whatever the price (irrigation, minimum flows); output above it bids a water value tied to gas */
   let mn=Infinity;for(let k=day*24;k<day*24+24;k++)mn=Math.min(mn,f3(src.dam[k]));const base=Math.min(h.dam,mn*A.damBase),peak=h.dam-base;
-  add('dambase',base,A.ren);const n=3;for(let j=0;j<n;j++)add('dam',peak/n,gmid*A.damWV*(1+A.damSpread*(j-1)),null,{seg:j})}
+  add('dambase',base,A.ren);const n=3,wv=gmid*A.damWV;for(let j=0;j<n;j++)add('dam',peak/n,Math.max(0,wv*(1+A.damSpread*(2*j/n-1))),Math.min(A.cap,wv*(1+A.damSpread*(2*(j+1)/n-1))),{seg:j})}
  else add('dam',h.dam,A.ren);
  const lcap=Math.max(av('lignite')+A.availAdj.lignite,h.lignite);add('lignite',lcap,ligCost(D,A,day));
  const ccap=Math.max(av('coal')+A.availAdj.coal,h.coal);
  for(let j=0;j<3;j++){const e0=A.coalEffBest-(A.coalEffBest-A.coalEffWorst)*j/3,e1=A.coalEffBest-(A.coalEffBest-A.coalEffWorst)*(j+1)/3;add('coal',ccap/3,coalCost(D,A,day,e0),coalCost(D,A,day,e1),{seg:j})}
  const gcap0=Math.max(av('gas')+A.availAdj.gas,h.gas),must=Math.min(gcap0,A.gasMust);
  add('gasmr',must,A.ren);const gcap=gcap0-must;
- for(let j=0;j<4;j++){const e0=A.gasEffBest-(A.gasEffBest-A.gasEffWorst)*j/4,e1=A.gasEffBest-(A.gasEffBest-A.gasEffWorst)*(j+1)/4;add('gas',gcap/4,gasCost(D,A,day,e0),gasCost(D,A,day,e1),{seg:j})}
+ /* auction behaviour: a share offerGas of gas capacity offers at cost; the rest offers on a ramp from the worst plant's cost up to the cap (start-up costs, withholding, plants kept for balancing) */
+ const gc=gcap*A.offerGas,gw=gcap-gc;
+ for(let j=0;j<4;j++){const e0=A.gasEffBest-(A.gasEffBest-A.gasEffWorst)*j/4,e1=A.gasEffBest-(A.gasEffBest-A.gasEffWorst)*(j+1)/4;add('gas',gc/4,gasCost(D,A,day,e0),gasCost(D,A,day,e1),{seg:j})}
+ add('gasx',gw,gasCost(D,A,day,A.gasEffWorst),A.cap);
  const damSpare=Math.max(0,av('dam')-h.dam);
- add('damx',damSpare,Math.min(A.cap,gmid*A.damSpare));
+ add('damx',damSpare*A.offerDam,Math.min(A.cap,gmid*A.damSpare));add('damx',damSpare*(1-A.offerDam),Math.min(A.cap,gmid*A.damSpare),A.cap,{ramp:1});
  add('oil',Math.max(av('oil'),h.oil,0.05),A.oil);
  /* links: Bulgaria and Greece can trade on price; other borders (Georgia, Nakhchivan, Iraq, Syria islands) stay at actual flows */
  const L=D.links,net=f3(L.net[i]),ex=D.fx.EURTRY[day];

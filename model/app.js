@@ -97,6 +97,7 @@ const VERS=()=>{const b=clone(DEF);return [
  ['Real-time output, links at actual flows',Object.assign(clone(b),{sched:'rt',trade:false})],
  ['Day-ahead plan (KGÜP), links at actual flows',Object.assign(clone(b),{trade:false})],
  ['Day-ahead plan, links trade on neighbour prices (default)',clone(b)],
+ ['Version 2: every available plant offers at cost',Object.assign(clone(b),{offerGas:1,offerDam:1,gasBid:0.95,damWV:0.7,damSpread:0.15})],
  ['What-if: Bulgaria and Greece links 10× larger',Object.assign(clone(b),{tradeK:10})],
  ['Dam hydro as a price-taker (no water value)',Object.assign(clone(b),{damMode:'fixed'})],
  ['Your current settings',null]]};
@@ -157,7 +158,7 @@ function damPanel(){
  const rows=[['Cleared in the auction',`${f1(h.vol)} GW`],['Consumption settled outside it (bilateral contracts)',`${f1(h.bil)} GW`],['Offered at any price',`${f1(h.pio)} GW`],['Accepted block offers, shown at 0',`${f1(h.blk)} GW`],['Offers with a price, 0 to cap',`${f1(h.sPriced)} GW`],['Bids with a price, 0 to cap',`${f1(h.dPriced)} GW`],['Price rise for 1 GW more demand: market',up(h.upM)],['Same, in the model',up(h.upMod)]];
  $('dmtab').tBodies[0].innerHTML=rows.map(([a,b])=>`<tr><td>${a}</td><td class="n">${b}</td></tr>`).join('');
  const ok=h.cr!=null;
- $('dfind').textContent=(ok?`The published curves cross at ${money(h.cr[0],cur)}, against a PTF of ${money(h.ptf,cur)}. `:`Bids at the cap exceeded every offer, so the curves never cross and PTF settled at the cap. `)+`Only ${f1(h.sPriced)} GW of offers carried a price this hour, so the auction is steep at the margin. Across the week, 1 GW more demand would have lifted PTF by a median ${money(DAMW.m,cur)} in the real curves, against ${money(DAMW.mod,cur)} in the model, whose merit order treats every available plant as offering at cost.`;
+ $('dfind').textContent=(ok?`The published curves cross at ${money(h.cr[0],cur)}, against a PTF of ${money(h.ptf,cur)}. `:`Bids at the cap exceeded every offer, so the curves never cross and PTF settled at the cap. `)+`Only ${f1(h.sPriced)} GW of offers carried a price this hour, so the auction is steep at the margin. Across the week, 1 GW more demand would have lifted PTF by a median ${money(DAMW.m,cur)} in the real curves, against ${money(DAMW.mod,cur)} in the model. The published figure overstates it, because more block orders would be accepted if demand rose.`;
 }
 let DAMW={m:0,mod:0};
 function damWeek(){const a=[],b=[];for(let i=0;i<N;i++){const h=damH(i);if(h.upM!=null)a.push(h.upM);if(h.upMod!=null)b.push(h.upMod)}const md=x=>{x.sort((p,q)=>p-q);return x[x.length>>1]||0};DAMW={m:md(a),mod:md(b)}}
@@ -187,7 +188,7 @@ ws.addEventListener('pointerdown',e=>{drag=true;pick(e)});ws.addEventListener('p
 function headline(){
  const cnt={};res.forEach(r=>cnt[r.marg]=(cnt[r.marg]||0)+1);const st=stats(res,obs());
  const dam=(cnt.dam||0)+(cnt.damx||0),nb=(cnt.imports||0)+(cnt.exports||0);
- $('title').textContent=`Gas set Türkiye's modelled price in ${cnt.gas||0} of 168 hours, imported coal in ${cnt.coal||0} and dam hydro in ${dam}; Bulgaria and Greece ${nb?'in '+nb:'in none'}. The model tracks the ${TN[TGT]} within ${SYM[CUR]}${f0(st.mae)} a MWh on average.`;
+ $('title').textContent=`Gas set Türkiye's modelled price in ${(cnt.gas||0)+(cnt.gasx||0)} of 168 hours, imported coal in ${cnt.coal||0} and dam hydro in ${dam}; Bulgaria and Greece ${nb?'in '+nb:'in none'}. The model tracks the ${TN[TGT]} within ${SYM[CUR]}${f0(st.mae)} a MWh on average.`;
  $('cnote').textContent='Blocks are each source’s output or available capacity this hour at its marginal cost, cheapest first. Faded blocks lie beyond the clearing point.';
  $('barnote').textContent='Real-time output this hour, GW (EPİAŞ).';
 }
@@ -199,6 +200,8 @@ const AS=[
  ['gasVom','Gas variable O&M','TL/MWh','About €2/MWh','t-est'],
  ['gasBid','Gas plants bid at','× cost','Fitted: share of full BOTAŞ-tariff cost that gas plants offer at','t-fit'],
  ['gasMust','Gas must-run (CHP, industrial)','GW','Fitted; gas never fell below about 1.9 GW all week','t-fit'],
+ ['offerGas','Gas capacity offered at cost','share','Fitted: the rest is held back and offers on a ramp up to the price cap. EPİAŞ’s auction curves show only 2 to 3 GW offered above PTF','t-fit'],
+ ['offerDam','Unused reservoir capacity offered at gas cost','share','Fitted: the rest offers on a ramp from gas cost up to the cap','t-fit'],
  ['api2','Imported coal, API2 benchmark','$/t','ICE API2 front months, 30 Nov to 7 Dec ($131.80 to $136.40)','t-est'],
  ['freight','Turkish delivered coal vs API2','$/t','Fitted: Turkish plants buy Russian, Colombian and South African coal below the Rotterdam benchmark','t-fit'],
  ['coalKcal','Coal energy content','kcal/kg','API2 basis (6,000 NAR)','t-src'],
@@ -208,8 +211,8 @@ const AS=[
  ['lignite','Lignite and local coal variable cost','TL/MWh','Mine-mouth fuel cost; no public price','t-est'],
  ['co2','Carbon price','€/t','Türkiye ETS pilot 2026: reporting only, no surrender obligation. Set to an EU price to test a CBAM-style cost.','t-src'],
  ['oil','Fuel oil and other thermal','TL/MWh','Tiny volumes','t-est'],
- ['damWV','Dam hydro water value','× gas cost','Fitted: dam output above the day’s base flow offers at this share of a mid-fleet gas plant’s cost','t-fit'],
- ['damSpread','Water-value spread across dams','±share','Three tranches of dam output, cheaper to dearer','t-est'],
+ ['damWV','Dam hydro water value','× gas cost','Fitted: dam output above the day’s base flow offers around this share of a mid-fleet gas plant’s cost','t-fit'],
+ ['damSpread','Water-value spread across dams','±share','Fitted: dam offers ramp from (1 − spread) to (1 + spread) × water value','t-fit'],
  ['damSpare','Unused dam capacity priced at','× gas cost','Available but unscheduled reservoir capacity','t-est'],
  ['tradeK','Link capacity that trades on price','× published','1 = Bulgaria and Greece links up to their published capacity (BG 432 in / 334 out, GR 216 in / 166 out MW)','t-src'],
  ['spread','Cross-border trading spread','TL/MWh','Capacity auction cost, losses and risk','t-est'],
