@@ -1,0 +1,3 @@
+{"botas_power_gas_TL_per_Sm3":18.0,"botas_note":"BOTAS December 2026 tariff, electricity generation, all tiers: 18.000000 TL/Sm3 (unchanged since 4 April 2026). Source: BOSB notice https://www.bosb.org.tr/bosb-duyuru-479-aralik_2026_donemi_aylik_olagan_dogal_gaz_tuketimleri_icin_fiyat_tarife_uygulamasi.html ; BOTAS 4 Nisan 2026 tarife https://www.botas.gov.tr/uploads/dosyaYoneticisi/139364-4-nisan_2026_tarife.pdf",
+"api2_usd_t":{"value":134,"note":"ASSUMED weekly level. TheCoalHub chart captions: Dec-26 API2 $136.40 (30 Nov), Jan-27 $131.80 (7 Dec)."},
+"carbon":{"value_eur_t":0,"note":"TR ETS pilot 2026: reporting only, no surrender obligation (ICAP). Editable on page."}}

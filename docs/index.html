@@ -1,0 +1,518 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Türkiye Hourly Merit Order</title>
+<meta name="claude:search" content="Interactive dashboard of Türkiye's electricity market for 1 to 7 December 2026: hourly merit-order supply curves by fuel against demand, modelled clearing price versus EPİAŞ day-ahead PTF and SMF, editable gas, coal and carbon inputs, and the effect of Bulgaria and Greece interconnectors.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Nunito+Sans:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+<style>
+/* Design language after the FusionCharts "Smart Energy Monitoring" dashboard:
+   indigo sidebar, diagonal navy-to-teal gradient ground, translucent indigo cards with
+   uppercase light titles over a dark rule, pill toggles, Nunito Sans, mint/yellow/coral accents. */
+:root{color-scheme:dark;--side:#181745;--card:rgba(29,27,65,.6);--card2:rgba(255,255,255,.07);--rule:rgba(0,0,0,.2);--line:rgba(255,255,255,.1);
+ --ink:#ffffff;--mute:rgba(255,255,255,.66);--side-mute:#8c8ba6;--mint:#58e2c2;--yellow:#f7e53b;--coral:#fa394e;--pink:#e6526d;--green:#83e8a2;--pillbg:rgba(255,255,255,.13);--pillon:#182142;
+ --obs:#fa394e;--ssp:#c9c7f2;--dem:#ffffff}
+*{box-sizing:border-box;min-width:0}
+html{background:#191c51}
+body{margin:0;color:var(--ink);font:400 14px/1.5 "Nunito Sans","Segoe UI",system-ui,sans-serif;overflow-x:clip;
+ background:linear-gradient(to left bottom,#216e93,#21648a,#1f5881,#172d5b,#191c51) fixed;min-height:100vh}
+.app{display:grid;grid-template-columns:220px minmax(0,1fr);min-height:100vh}
+.side{background:var(--side);padding:22px 0 24px;position:sticky;top:0;height:100vh;overflow:auto}
+.brand{padding:0 22px 26px;font-size:19px;font-weight:400;letter-spacing:.01em;line-height:1.25}
+.brand small{display:block;color:var(--pink);font-weight:300;font-size:14px;margin-top:2px}
+.nav a{display:flex;align-items:center;gap:12px;color:var(--side-mute);text-decoration:none;font-weight:300;font-size:15px;padding:10px 22px 10px 26px;border-right:3px solid transparent}
+.nav a svg{width:18px;height:18px;flex:none;stroke:currentColor;fill:none;stroke-width:1.5}
+.nav a:hover{color:#fff}
+.nav a[aria-current=true]{color:#fdfdfd;border-right-color:var(--green)}
+.side .foot{padding:26px 22px 0;color:var(--side-mute);font-size:12.5px;font-weight:300;line-height:1.5}
+.side .foot a{color:var(--side-mute)}
+.main{padding:20px 26px 40px}
+.top{display:flex;justify-content:space-between;align-items:flex-start;gap:20px;margin-bottom:12px}
+.top h1{font-size:32px;font-weight:500;margin:0;line-height:1.15}
+.lead{margin:6px 0 0;font-size:17px;font-weight:300;max-width:62em;text-wrap:pretty}
+.sub{color:var(--mute);margin:6px 0 0;font-size:13px;font-weight:300;max-width:70em}
+.date{font-size:20px;font-weight:300;white-space:nowrap;text-align:right;padding-top:8px}
+.date small{display:block;font-size:12px;color:var(--mute);text-transform:uppercase;letter-spacing:.06em}
+.toolbar{display:flex;flex-wrap:wrap;gap:12px 22px;align-items:flex-end;margin:10px 0 14px}
+.tgrp{display:grid;gap:4px}
+.tgrp>.seglbl{font-size:11px;text-transform:uppercase;letter-spacing:.08em;color:var(--mute);padding-left:12px}
+.seg,.days{display:inline-flex;flex-wrap:wrap;gap:2px;background:var(--pillbg);border-radius:50px;padding:5px}
+.seg button,.days button,.btn{font:400 12px "Nunito Sans","Segoe UI",sans-serif;text-transform:uppercase;letter-spacing:.04em;color:#fff;background:transparent;border:0;border-radius:50px;padding:8px 13px;min-height:34px;cursor:pointer}
+.seg button[aria-pressed=true],.days button[aria-pressed=true]{background:var(--pillon)}
+.seg button:hover,.days button:hover,.btn:hover{background:rgba(24,33,66,.55)}
+.btn{background:var(--pillbg)}
+.scrub{display:flex;align-items:center;gap:8px;flex:1;min-width:260px;background:var(--pillbg);border-radius:50px;padding:5px 14px 5px 5px}
+.scrub input[type=range]{flex:1;accent-color:var(--mint);height:34px}
+.ic{display:inline-grid;place-items:center;width:34px;height:34px;border:0;border-radius:50%;background:transparent;color:#fff;cursor:pointer;padding:0;flex:none}
+.ic svg{width:18px;height:18px;fill:currentColor}
+.ic:hover{background:rgba(24,33,66,.55)}
+.ic.play{width:42px;height:42px;background:var(--mint);color:#191c51;box-shadow:0 2px 10px rgba(88,226,194,.35)}
+.ic.play svg{width:20px;height:20px}
+.ic.play:hover{background:#7debd2}
+.ic.play[aria-pressed=true] svg{width:18px;height:18px}
+button:focus-visible,input:focus-visible,a:focus-visible{outline:2px solid var(--mint);outline-offset:1px}
+.seglbl{font-size:12px;color:var(--mute)}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.grp{display:inline-flex;align-items:center;gap:8px}
+.kpis{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:16px;margin-bottom:16px}
+@media(max-width:1280px){.kpis{grid-template-columns:repeat(3,minmax(0,1fr))}}
+.kpi{background:var(--card);border-radius:4px;overflow:hidden}
+.kpi .l{font-weight:300;font-size:14px;text-transform:uppercase;padding:7px 15px;border-bottom:2px solid var(--rule);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.kpi .num{font-size:30px;font-weight:700;line-height:1.1;white-space:nowrap;padding:12px 15px 2px}
+.kpi .s{font-size:13px;color:var(--mute);font-weight:300;padding:0 15px 12px}
+.kpi .up{color:var(--coral)}.kpi .dn{color:var(--mint)}
+.kpi .tri{font-size:20px;vertical-align:3px;margin-right:4px}
+.grid{display:grid;grid-template-columns:minmax(0,2.2fr) minmax(0,1fr);gap:16px;margin-bottom:16px}
+.cols{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:16px;margin-bottom:16px}
+.panel{background:var(--card);border-radius:4px;padding:0 15px 15px;scroll-margin-top:16px}
+.panel>h2{font-size:17px;font-weight:300;text-transform:uppercase;margin:0 -15px 10px;padding:7px 15px;border-bottom:2px solid var(--rule);line-height:1.5}
+.note{color:var(--mute);font-size:13px;font-weight:300;margin:0 0 8px}
+.fig{position:relative;min-height:430px}
+.fig.wk{min-height:300px}
+.fig>svg{position:absolute;inset:0;width:100%;height:100%}
+svg text{font:300 12.5px "Nunito Sans","Segoe UI",sans-serif;fill:rgba(255,255,255,.8)}
+svg .hl{paint-order:stroke;stroke:#1f2150;stroke-width:4px;fill:#fff;font-weight:700}
+.bars{display:grid;gap:7px;margin-top:6px}
+.bar{display:grid;grid-template-columns:9em minmax(0,1fr) 3.6em;gap:10px;align-items:center;font-size:14px;font-weight:300}
+.bar .t{height:16px;background:rgba(255,255,255,.06);border-radius:2px;overflow:hidden}
+.bar .t i{display:block;height:100%;border-radius:0 2px 2px 0}
+.bar .v{text-align:right;font-weight:700;font-size:13px;font-variant-numeric:tabular-nums;white-space:nowrap}
+.sw{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:6px}
+.legend{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:13px;font-weight:300;color:var(--mute);margin-top:8px}
+.legend b{font-weight:700;color:#fff}
+.lk{display:inline-block;width:18px;height:0;border-top:2px solid;vertical-align:4px;margin-right:6px}
+table{border-collapse:collapse;width:100%;font-size:14px;font-weight:300}
+th,td{padding:7px 6px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+th{color:var(--mute);font-weight:400;font-size:11.5px;text-transform:uppercase;letter-spacing:.05em}
+td.n,th.n{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+td input,.inl input{width:5.6em;font:400 16px "Nunito Sans","Segoe UI",sans-serif;background:rgba(255,255,255,.08);color:#fff;border:1px solid rgba(255,255,255,.14);border-radius:4px;padding:3px 7px;text-align:right}
+.tag{display:inline-block;font-size:11px;font-weight:600;border-radius:50px;padding:0 7px;margin-left:5px;white-space:nowrap;color:#191c51;text-transform:lowercase}
+.t-src{background:var(--mint)}.t-est{background:var(--yellow)}.t-obs{background:#8fb7ff}.t-fit{background:#f59ab0}
+.scroll{overflow-x:auto}
+.method p,.method li{color:rgba(255,255,255,.85);font-size:14px;font-weight:300}
+.method b{font-weight:700;color:#fff}
+.method ul{padding-left:18px;margin:6px 0}
+.method h3{font-size:13px;font-weight:600;text-transform:uppercase;letter-spacing:.06em;color:var(--mint);margin:14px 0 2px}
+a{color:var(--mint)}
+.pos{color:#ff8a9a}.negc{color:var(--mint)}
+.flag{color:var(--yellow);font-size:13px}
+@media(max-width:1100px){.grid{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:1440px){.cols{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:860px){.app{grid-template-columns:minmax(0,1fr)}.side{position:static;height:auto;display:flex;align-items:center;gap:6px;padding:10px 12px;overflow-x:auto}
+ .brand{padding:0 12px 0 4px;font-size:16px;white-space:nowrap}.nav{display:flex;flex:none}.brand{flex:none}.nav a{flex:none;padding:8px 10px;border-right:0;border-bottom:3px solid transparent;white-space:nowrap}.nav a[aria-current=true]{border-bottom-color:var(--green)}.nav a svg{display:none}.side .foot{display:none}
+ .main{padding:16px 14px 32px}.top{flex-direction:column;gap:4px}.date{text-align:left;padding-top:0}}
+@media(max-width:600px){.sub{display:none}.toolbar{gap:8px 12px;margin:8px 0 10px}.seg button,.days button,.btn{padding:6px 10px;min-height:30px}.top h1{font-size:26px}.lead{font-size:15px}.fig{min-height:340px}.kpi .num{font-size:24px}.bar{grid-template-columns:7.4em minmax(0,1fr) 3.4em}table{font-size:13px}th,td{padding:6px 4px}.kpis{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}}
+</style>
+</head>
+<body>
+<div class="app">
+<nav class="side" aria-label="Sections">
+ <div class="brand">TÜRKİYE PRICE MONITOR<small>Dec 2026 · v1</small></div>
+ <div class="nav"><a href="#s-curve" data-s="curve" aria-current="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 20h18M5 16l4-5 4 3 6-8"/></svg>Merit order</a><a href="#s-week" data-s="week"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="17" rx="2"/><path d="M3 9h18M8 2v4M16 2v4"/></svg>The week</a><a href="#s-links" data-s="links"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16M14 6l6 6-6 6M10 18l-6-6 6-6"/></svg>Neighbours</a><a href="#s-fit" data-s="fit"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>Model fit</a><a href="#s-assume" data-s="assume"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M5 19l2-2M17 7l2-2"/></svg>Inputs</a><a href="#s-method" data-s="method"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3h10l4 4v14H5z"/><path d="M9 11h6M9 15h6"/></svg>Method</a></div>
+ <div class="foot">Türkiye, 1 to 7 December 2026, hourly (TRT, UTC+3).<br>Data: EPİAŞ, BOTAŞ, TCMB, Energy-Charts.<br><a href="https://github.com/ozgurbozcaga/turkey-electricity-price-formation">Code and data on GitHub</a></div>
+</nav>
+<div class="main">
+<header class="top">
+ <div>
+  <h1>Electricity Price Formation</h1>
+  <p class="lead" id="title"></p>
+  <p class="sub">Supply curve built from EPİAŞ generation schedules and plant availability, the BOTAŞ gas tariff, imported coal and carbon costs and neighbouring day-ahead prices, compared with the day-ahead market clearing price (PTF) or the system marginal price (SMF).</p>
+ </div>
+ <div class="date"><small>Selected hour</small><span id="hlbl"></span></div>
+</header>
+<div class="toolbar" aria-label="Controls">
+ <div class="tgrp"><span class="seglbl">Compare with</span><span class="seg" id="tseg"><button data-t="ptf" aria-pressed="true">PTF day-ahead</button><button data-t="smf" aria-pressed="false">SMF balancing</button></span></div>
+ <div class="tgrp"><span class="seglbl">Plant output from</span><span class="seg" id="sseg"><button data-s="kgup" aria-pressed="true">Day-ahead plan</button><button data-s="rt" aria-pressed="false">Real-time</button></span></div>
+ <div class="tgrp"><span class="seglbl">Neighbour links</span><span class="seg" id="cseg"><button data-c="1" aria-pressed="true">Trade on price</button><button data-c="0" aria-pressed="false">Actual flows</button></span></div>
+ <div class="tgrp"><span class="seglbl">Currency</span><span class="seg" id="xseg"><button data-x="TRY" aria-pressed="true">TRY</button><button data-x="EUR" aria-pressed="false">EUR</button><button data-x="USD" aria-pressed="false">USD</button></span></div>
+</div>
+<div class="toolbar">
+ <div class="tgrp"><span class="seglbl">Day</span><div class="days" id="days"></div></div>
+ <div class="tgrp" style="flex:1"><span class="seglbl">Hour</span><div class="scrub">
+   <button class="ic" id="prev" aria-label="Previous hour" title="Previous hour"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="5" width="2.6" height="14" rx="1"/><path d="M19 6.2v11.6a.9.9 0 0 1-1.4.75L9.3 12.75a.9.9 0 0 1 0-1.5l8.3-5.8A.9.9 0 0 1 19 6.2z"/></svg></button>
+   <button class="ic play" id="play" aria-label="Play" title="Play"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13a1 1 0 0 0 1.5.86l10.4-6.5a1 1 0 0 0 0-1.72L9.5 4.64A1 1 0 0 0 8 5.5z"/></svg></button>
+   <button class="ic" id="next" aria-label="Next hour" title="Next hour"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="16.4" y="5" width="2.6" height="14" rx="1"/><path d="M5 6.2v11.6a.9.9 0 0 0 1.4.75l8.3-5.8a.9.9 0 0 0 0-1.5L6.4 5.45A.9.9 0 0 0 5 6.2z"/></svg></button>
+   <input type="range" id="hr" min="0" max="167" value="19" aria-label="Hour of the week">
+ </div></div>
+</div>
+
+<section class="kpis" id="kpis"></section>
+
+<section class="grid">
+ <div class="panel" id="s-curve">
+  <h2 id="ctitle">Supply and demand</h2>
+  <p class="note" id="cnote"></p>
+  <div class="fig" id="curve"><svg id="cs" role="img" aria-label="Merit order supply curve and demand curve for the selected hour"></svg></div>
+  <div class="legend" id="leg1"></div>
+ </div>
+ <div class="panel">
+  <h2>What actually ran</h2>
+  <p class="note" id="barnote">Real-time output this hour, GW.</p>
+  <div class="bars" id="bars"></div>
+  <p class="note" id="gapnote" style="margin-top:12px"></p>
+ </div>
+</section>
+
+<section class="panel" id="s-week" style="margin-bottom:16px">
+ <h2>The week: generation mix and prices</h2>
+ <p class="note">Click or drag on either chart to pick an hour. Lower chart: the observed price you compare with, the other observed price for reference, and the modelled price under the current settings.</p>
+ <div class="fig wk" id="week"><svg id="ws" role="img" aria-label="Week timeline of generation by fuel and prices"></svg></div>
+ <div class="legend" id="leg2"></div>
+</section>
+
+<section class="cols">
+ <div class="panel" id="s-links">
+  <h2>Neighbours and interconnectors this hour</h2>
+  <p class="note">Positive flow is into Türkiye. <span id="lnote"></span></p>
+  <div class="scroll"><table id="ltab"><thead><tr><th>Border</th><th class="n">Flow, MW</th><th class="n">Capacity in / out, MW</th><th class="n">Model flow, MW</th><th class="n" id="lnbh">Neighbour price</th><th class="n">vs PTF</th></tr></thead><tbody></tbody></table></div>
+  <div id="nbfind" class="method" style="margin-top:10px"></div>
+ </div>
+ <div class="panel" id="s-fit">
+  <h2>How well each version explains the week</h2>
+  <p class="note" id="fitnote"></p>
+  <div class="scroll"><table id="ftab"><thead><tr><th>Version</th><th class="n">Error vs PTF</th><th class="n">r</th><th class="n">Error vs SMF</th><th class="n">r</th></tr></thead><tbody></tbody></table></div>
+  <p class="note" style="margin-top:10px" id="mgnote"></p>
+  <div class="bars" id="mgbars"></div>
+ </div>
+</section>
+
+<section class="cols">
+ <div class="panel" id="s-assume">
+  <h2>Inputs</h2>
+  <p class="note">Edit a value and every chart recomputes. <span class="tag t-src">sourced</span> from a published figure, <span class="tag t-obs">observed</span> from market data, <span class="tag t-est">guess</span> where no public figure exists, <span class="tag t-fit">fitted</span> to the observed prices. Cost inputs are in their own units; results follow the currency switch.</p>
+  <div class="scroll"><table id="dtab"><thead><tr><th>Day</th><th class="n">EUR/TRY</th><th class="n">USD/TRY</th><th class="n">Gas plant avail., GW</th><th class="n">Imp. coal avail., GW</th><th class="n">Lignite avail., GW</th></tr></thead><tbody></tbody></table></div>
+  <div class="row inl" style="margin:8px 0 10px;gap:8px 14px"><label for="v_gas">Shift gas availability</label><input id="v_gas" data-av="gas" type="number" step="0.5" value="0"><label for="v_coal">Imported coal</label><input id="v_coal" data-av="coal" type="number" step="0.5" value="0"><label for="v_lignite">Lignite</label><input id="v_lignite" data-av="lignite" type="number" step="0.5" value="0"><span class="note" style="margin:0">GW, every hour</span></div>
+  <div class="scroll"><table id="atab"><thead><tr><th>Item</th><th class="n">Value</th><th>Basis</th></tr></thead><tbody></tbody></table></div>
+  <div class="row" style="margin-top:10px"><button class="btn" id="reset">Reset to defaults</button></div>
+ </div>
+ <div class="panel method" id="s-method">
+  <h2>Method, findings and limits</h2>
+  <h3>How the curves are built</h3>
+  <ul>
+   <li><b>Supply quantities.</b> Wind, solar, run-of-river, geothermal and biomass enter at their output, at zero cost. The default uses EPİAŞ's final day-ahead production plan (KGÜP), because that is what the day-ahead auction cleared against; switch to real-time output to compare. Lignite, imported coal and gas enter at their available capacity (EAK) or their output, whichever is higher.</li>
+   <li><b>Gas.</b> Cost = BOTAŞ power tariff (18 TL/Sm³ = 1,692 TL/MWh of gas) ÷ efficiency + O&amp;M. Efficiency ramps from 55% to 40% (gross) across four blocks. A fitted 3 GW of gas runs regardless of price (cogeneration and industrial sites), and the rest bids at a fitted 95% of full cost. EPİAŞ's spot gas reference price (GRF) was 25,700 to 27,700 TL per 1,000 Sm³ this week, well above the tariff, so plants buy from BOTAŞ.</li>
+   <li><b>Imported coal.</b> API2 less a fitted $30/t (Turkish plants buy Russian, Colombian and South African coal below the Rotterdam benchmark), at 6,000 kcal/kg, 41% to 34% efficiency.</li>
+   <li><b>Lignite.</b> Mine-mouth plants at a guessed 1,600 TL/MWh. They are inframarginal in every hour, so the exact figure barely matters.</li>
+   <li><b>Dam hydro.</b> The day's lowest scheduled output runs as base flow. Output above it offers at a water value, a fitted 70% of a mid-fleet gas plant's cost, in three tranches. Available but unscheduled reservoir capacity offers at gas cost.</li>
+   <li><b>Neighbours.</b> Bulgaria and Greece can import at their day-ahead price plus a 300 TL spread, or export at it less the spread, up to the published line capacity. Other borders (Georgia, Nakhchivan, Iraq and Syria, mostly isolated-island supply) stay at their actual net flow.</li>
+   <li><b>Demand and cap.</b> Real-time consumption is price-inelastic and already net of rooftop and unlicensed solar. The price is capped at EPDK's 4,500 TL/MWh limit, in force since 4 April 2026.</li>
+  </ul>
+  <h3>What the fit says</h3>
+  <ul>
+   <li>Against PTF the default model is off by 325 TL/MWh on average (about €6), with a correlation of 0.84. A flat line at the weekly average PTF is off by 604. Fitted on six days and scored on the seventh, for every day, the error is 347.</li>
+   <li>Using KGÜP rather than real-time output helps the most: error falls from 378 to 330. Treating dam hydro as a price-setter with a water value, rather than a price-taker, takes it from 338 to 325.</li>
+   <li>The two regimes are clear. When gas ran above 6 GW (60 hours, mostly weekday peaks) PTF averaged 3,596 TL, close to gas cost. Otherwise it averaged 2,584, with imported coal and dam hydro setting the price.</li>
+   <li>The largest misses are early on Monday 7 December. After a mild, windy Sunday, PTF fell to 350 to 600 TL at 02:00 to 05:00 while coal still ran at its minimum. The model has no minimum-stable-generation constraints, so it cannot price that surplus.</li>
+   <li>SMF, the balancing price, ran about 350 TL above PTF on average and is noisier. The model is built for the day-ahead market.</li>
+  </ul>
+  <h3>Limits and guesses</h3>
+  <ul>
+   <li>Fitted on one week. Gas bid share, gas must-run, the coal discount and the water value are fitted, so treat them as indicative.</li>
+   <li>Guesses (marked on the inputs table): lignite cost, plant efficiencies, O&amp;M, the cross-border spread and the coal benchmark level. Carbon is zero by default, because Türkiye's 2026 ETS pilot has no surrender obligation.</li>
+   <li>Nuclear: EPİAŞ reported no nuclear output or plan for Akkuyu this week, so it is not in the curve.</li>
+   <li>EPİAŞ publishes cross-border capacity allocations for Bulgaria and Greece, not physical flows by border. The flow column for those two shows allocated capacity.</li>
+   <li>KGÜP and EAK cover licensed plants only. Unlicensed solar (most of Türkiye's solar) appears as lower consumption.</li>
+  </ul>
+  <p style="font-size:13px;color:var(--mute)">Sources: <a href="https://seffaflik.epias.com.tr/">EPİAŞ Transparency Platform</a> (electricity-service v1: day-ahead MCP, SMF, real-time generation and consumption, KGÜP, EAK, line capacities and capacity auctions; natural-gas-service: daily reference price); <a href="https://www.botas.gov.tr/uploads/dosyaYoneticisi/139364-4-nisan_2026_tarife.pdf">BOTAŞ tariff from 4 April 2026</a>; <a href="https://www.tcmb.gov.tr/kurlar/today.xml">TCMB indicative rates</a>; <a href="https://api.energy-charts.info/">Energy-Charts</a> day-ahead prices for Bulgaria and Greece; <a href="https://thecoalhub.com/reports/coal-trade/">TheCoalHub</a> API2 levels; <a href="https://icapcarbonaction.com/en/news/turkiye-issues-implementation-rules-tr-ets-pilot-phase">ICAP</a> on the TR ETS pilot; <a href="https://www.cnbce.com/enerji/elektrikte-fiyat-limitleri-yeniden-belirlendi-h27796">EPDK price cap</a>.</p>
+ </div>
+</section>
+</div>
+</div>
+<script>
+const D={"start":"2026-12-01T00:00+03:00","tz":"TRT (UTC+3)","ptf":[2500.01,2449.99,2050,2400.01,1903.07,2400.01,2472.19,2925.01,3244.83,3744.99,3694,3875.01,3401.91,3688.19,3540.78,3479.47,3600.01,4099,3623.16,2876.37,3000,3341.68,2998.96,2449.99,2446.05,2333,2100.01,2300,1831.08,2250.07,2672.25,3198.9,2966.99,3750.24,3657.01,3677.01,3147.48,3657,3588.78,3450,3921.99,4298.83,3998,3729.53,3100.41,3005.01,3000,2749.99,3099.99,2450,2449.99,2378.64,1705.8,2273.4,2750,2750.01,3433.43,3990.01,3565.53,3750.01,3100.36,3323.69,3457,3480.01,3821.31,4200.01,3699.99,3100,3312.71,3547.47,3199.48,2749.99,3097.45,2749.99,2449.99,2446.04,1633.41,2300.01,3000,3260.8,3947.48,4000,3252,3000.01,2465.1,2449.99,2700,3295.01,3798.92,4500,3992.06,3722.23,3433.97,3433.98,3000,2999.99,3100,3064.68,2450,2449.99,2400,2446.04,2749.99,2901.99,3252,3100,2600,2450,1500.01,2446.04,2901.99,2740,3252,3999.99,4000,3399.99,2876.01,3450.01,2980.01,2526.75,2800,2319.99,1850,2049.99,1599.99,1500.01,2319.99,2434.04,2000,2413,2749.99,2749.99,2800,3029.99,3178.15,2768.16,2999.98,3482.42,3450.01,2876,3092.5,3198.99,2521.01,1599.99,1500.01,1281.99,599.31,388.01,349.99,500,1000,2450,3943.24,3896.39,3502.01,3502.01,2598.87,2876.01,3325.99,3249.99,3961.79,4500,4496.24,3897.99,3250,3502.01,3367.47,2999.99],"smf":[3694,2582.65,2800,2582.65,2485,2582.65,2582.65,3800,4000.01,4497.2,4400,4400,4200,4044,4200,4200,4200,4497.2,3650,3800,3800,3799,4000,4000,2588.15,2846.97,3000,2725,2606.08,2846.97,3350,4321.98,4444,4497.2,4444.44,4444.44,3999,3833,3833,3500,3921.99,4350,4100,3729.53,3700,3700,3600,3550,3099.99,750,2589.58,2378.64,1705.8,2273.4,3993,3500,4193,4497.2,3565.53,3750.01,2701,2954,3650,3550,3900,4497.6,4498,4000,3500,3547.47,3500,3500,3200,3200,2624.99,2590,1633.41,2300.01,3000,3700,4198,4398,4000,2912,400,1.39,1000,2938,3850,4500,4050,3222.23,2912,3433.98,3200,3948,4000,3897,2591.66,2449.99,2591.66,2446.04,4000,4000,4000,4000.02,2600,3897,3897,4000.01,4000.02,3698,3698,4497.2,3110,3047,2876.01,4000,3897,1000,900,750,750,174.99,2485,2485,2319.99,2592.36,2000,2413,1000,900,2800,3709,4000,3977,3709,3709,4197,4197,4196,4000.01,4000.01,3500,2592.36,750,599.31,388.01,349.99,500,2592.36,3750,4000.01,4480,4480,4033,4000,4034,4033,4248,4461.79,4500,4498.5,4033,4033,4000,3794,3650],"cons":[38807,36569,34590,34044,33919,34313,35670,39250,46176,49917,50371,51148,49612,50081,50693,50508,51532,52607,51021,48780,48011,46355,44461,42172,39333,37239,35689,34621,34138,34619,36400,40174,46801,50958,52155,52363,50648,51048,51577,51455,52212,53300,51610,49656,48415,46651,44677,42594,39879,37489,35937,35022,34308,34910,36569,40404,47334,51233,51814,52142,50014,50689,51283,51156,52141,53351,51519,49742,48381,46736,44431,42535,39727,37488,35830,34746,34444,34788,36291,40054,46750,49916,49937,49812,46959,46541,48679,49063,50797,52351,50785,48982,47818,46330,44541,42485,39947,37461,35879,34667,34165,34450,35259,36955,41506,45016,46172,46592,45458,45566,45695,45616,46507,48538,48871,47589,46254,44893,43193,41196,38425,36130,34181,32922,32454,32390,32589,33097,33856,36032,38417,40203,40731,41260,41272,41372,42851,45043,46040,45253,44338,42946,41639,39664,37390,34827,33376,32569,32329,32873,34700,38810,46625,51599,52773,53462,52377,52966,53671,53473,54481,55668,53742,51750,50297,48338,46416,43784],"gen":{"gas":[2014,1988,1983,2038,2034,2439,3250,4510,6771,7809,7357,7284,7351,7748,7619,7529,8100,8541,8156,6522,5532,4400,3078,2483,2142,1982,1986,1995,1988,2218,2952,4024,7038,9383,9216,9006,8674,9044,9215,9600,9878,10176,9090,8035,7821,6624,4780,4158,2436,1997,1987,1993,2001,2006,2438,3853,6465,8235,7871,7500,6462,7277,8488,8688,9129,9754,9542,8473,7089,6070,4346,3403,2221,2033,2005,2003,2011,2038,2400,3472,5389,5687,5651,5300,4841,4960,5451,6399,7537,8661,8302,7226,5901,4861,3446,2259,2300,2038,2007,2017,2008,2013,2255,2338,2345,2274,2350,2330,2272,2294,2809,4041,4549,5840,5717,4774,4436,3126,2586,2456,2059,2021,2011,1960,1952,1938,1941,1940,1939,1950,1967,1966,1977,1985,1989,2040,2225,2312,2341,2282,1987,1988,1954,1924,1955,1947,1960,1953,1957,2000,2316,3499,6058,7679,7586,7496,6976,7574,8339,8492,10271,10352,10358,9571,9195,8333,6716,5052],"dam":[9170,7654,6191,6262,6297,6277,6416,7493,9446,10086,9845,9786,8470,8874,10938,12186,13539,14320,13461,13216,13523,13443,13624,12514,11312,9749,8081,7496,7232,7261,7588,8671,10322,10337,10339,10002,8874,9269,10807,11788,13201,14371,13842,13236,12780,12583,12466,12121,11686,10422,9078,8828,8919,8956,9089,9969,12223,12242,11677,11302,10402,11008,11953,13116,14464,15457,14314,13863,13879,13676,13275,13185,11767,10667,9638,9068,9359,9194,8940,10069,12455,12313,11103,10651,8490,7789,10813,12165,14020,14906,14252,13794,13943,13545,13388,12763,10581,9415,8554,8606,8299,8321,8629,9736,11526,11302,10987,11205,10740,10920,11112,12186,13617,14728,14880,14666,14157,13874,12831,12007,10764,9509,9065,8627,8224,7612,6882,6517,6469,6531,6764,7497,7539,8198,8904,9899,11358,13307,14219,13907,13534,13037,12309,11575,10544,9516,8417,8041,7725,7962,7912,8998,11168,11982,11380,10751,10310,10493,11551,13342,14754,16691,15494,14890,14007,13404,13274,12704],"lignite":[4975,4953,4946,4975,4961,4971,4948,5017,5049,5045,5006,5022,4965,5031,5043,5062,5125,5196,5181,5148,5136,5140,5085,4932,4919,5016,4916,4842,4855,4884,4805,4816,4821,4807,4852,4832,4810,4827,4880,4843,4854,4798,4741,4706,4677,4680,4780,4827,4858,4792,4730,4718,4362,4733,4738,4771,4813,4804,4794,4775,4783,4796,4848,4896,4949,4927,4863,4697,4733,4746,4737,4683,4679,4514,4436,4449,4438,4490,4583,4622,4648,4641,4631,4749,4707,4744,4761,4658,4868,4942,4898,4899,4937,4929,4908,4870,4828,4834,4820,4832,4801,4867,4828,4687,4697,4672,4658,4635,4636,4647,4658,4642,4757,4774,4743,4695,4699,4785,4844,4841,4864,4784,4808,4803,4802,4823,4773,4837,4803,4769,4752,4785,4781,4842,4886,4901,5079,4978,4839,4752,4845,4906,4866,4889,4926,5035,5010,4950,5001,5056,5237,5330,5416,5401,5424,5378,5153,4951,4934,5012,5072,5169,5207,5200,5277,5205,5186,5182],"river":[3175,2928,2716,2539,2592,2503,2510,2808,3382,3379,3294,3258,3033,3009,3109,3150,3365,3777,3658,3515,3583,3667,3547,3099,2804,2535,2458,2305,2326,2352,2542,2804,3184,3335,3295,3270,2778,2791,2812,2828,3187,3409,3653,3604,3214,3059,3030,2722,2814,2572,2415,2340,2306,2388,2705,2833,3194,3427,3283,3227,2875,2903,2967,3185,3644,3940,3885,3749,3629,3406,3330,3191,3252,3053,2675,2604,2492,2591,2849,3149,3539,3832,3410,3127,2829,2842,2899,2946,3426,4038,3906,3596,3466,3493,3384,3360,3124,3030,2644,2477,2430,2441,2556,2861,3247,3284,3029,2940,2537,2738,2916,2865,3227,3691,3777,3620,3241,3459,3242,3001,2936,2649,2481,2301,2148,2181,2340,2475,2456,2398,2310,2336,2390,2444,2553,2580,2976,3363,3538,3496,3452,3357,3209,2924,2651,2458,2191,1930,1880,2002,2244,2574,3128,3349,3265,3040,2769,2766,2912,2801,3261,3716,3640,3462,3241,3141,2999,2855],"coal":[7368,7036,6979,6361,6232,6365,6979,7694,8672,9081,9067,8971,8921,8972,8956,9025,9069,9071,9106,9102,9094,8645,8201,8220,7228,7033,7346,6997,6867,6975,7490,8689,9110,9123,9109,9044,9049,9048,9052,9165,9168,9155,9155,9154,9145,9063,8985,8272,7529,7214,7212,6714,6426,6637,7457,8545,9205,9195,9130,9105,9139,9150,9151,9167,9188,9186,9176,9200,9189,9020,9008,8592,8150,7499,7274,6752,6119,6250,7343,8575,9113,9108,8489,7276,6152,6221,7070,7979,8883,9087,9152,9175,9156,9006,9003,8891,8743,7907,7802,6908,6994,6955,7272,7492,8021,8810,8036,7619,7441,8004,8615,8554,9132,9176,9209,9218,9220,9192,9158,8413,7134,6353,5137,4637,4704,5324,6007,6343,6265,6802,7102,7328,7821,8200,8522,8496,8297,8942,8999,9024,8916,8101,7889,7184,6025,4512,4327,4299,4268,4504,5708,7146,8661,9086,9153,9053,8828,8832,8719,9141,9134,9227,9225,9052,9227,9119,9207,9174],"wind":[9911,9770,9576,9619,9551,9487,9392,9312,9395,9369,9227,9081,9142,9215,9221,9347,9508,9549,9469,9291,9152,9009,8865,8822,8799,8770,8802,8842,8809,8750,8800,8685,8791,8912,8825,8948,9035,9138,9266,9215,9236,9253,9135,8895,8738,8609,8599,8404,8404,8377,8416,8332,8184,8029,7976,8033,8021,8071,8045,7988,7930,7745,7599,7677,7894,7877,7717,7790,7905,7839,7695,7449,7554,7578,7626,7669,7800,7989,8046,7660,7508,7314,7117,7205,7966,8263,8371,8338,8307,8253,8185,8199,8294,8393,8272,8206,8235,8094,8011,7754,7591,7779,7645,7470,7454,7314,7255,7206,7227,7279,7585,7767,7974,8172,8483,8657,8555,8513,8543,8509,8616,8756,8687,8604,8614,8625,8672,8809,8804,8832,8777,8692,8956,9141,9431,9874,10374,10395,10280,10115,9948,9936,9796,9560,9605,9645,9450,9414,9432,9250,9217,9084,9107,9097,9000,9161,9440,9624,9659,9284,8899,8506,8107,7858,7588,7340,7191,7044],"solar":[1,1,1,1,1,1,2,10,141,403,674,959,874,827,624,384,162,41,1,1,1,1,1,1,1,1,1,1,1,1,2,14,158,366,631,778,946,950,714,458,144,40,1,1,1,1,1,1,1,1,1,1,1,1,2,16,144,491,925,1407,1483,1258,932,688,244,41,1,1,1,1,1,1,1,1,1,1,1,1,2,30,420,941,1299,1721,1762,1799,1363,965,270,108,21,1,1,0,0,0,0,0,0,0,0,0,1,16,228,858,1314,1371,1388,1249,1129,813,251,71,13,0,0,0,0,0,0,0,0,0,0,0,0,11,224,596,1420,1521,1167,883,556,309,111,12,60,1,0,0,0,0,0,0,0,0,0,0,1,7,117,436,811,1230,1425,1629,1402,881,312,63,0,0,0,0,0,0],"oil":[97,96,95,95,96,94,95,95,98,101,101,100,99,100,100,99,101,99,98,98,97,97,98,98,98,98,98,98,97,98,97,95,99,97,97,96,98,99,98,100,103,102,102,102,102,101,98,98,96,96,96,95,96,96,96,97,96,97,98,97,94,98,98,97,97,98,98,97,97,98,97,97,97,98,97,97,97,96,96,96,98,96,92,88,90,88,88,94,93,94,77,77,76,77,76,95,96,97,97,97,97,97,96,96,97,100,101,101,100,97,101,100,100,99,99,99,101,100,99,99,98,98,98,98,98,98,98,97,98,104,105,104,104,102,103,104,101,99,100,99,99,99,100,98,98,99,98,98,98,99,98,99,98,100,92,94,101,104,104,100,99,98,100,100,99,98,99,100],"geo":[1369,1374,1379,1378,1379,1382,1383,1379,1378,1373,1358,1331,1348,1342,1340,1320,1339,1356,1363,1363,1360,1368,1374,1386,1387,1391,1394,1397,1400,1402,1396,1399,1401,1396,1392,1324,1322,1315,1325,1338,1358,1367,1376,1378,1385,1386,1389,1389,1395,1394,1397,1398,1397,1402,1398,1400,1400,1397,1394,1389,1379,1371,1370,1370,1370,1375,1384,1388,1380,1387,1392,1388,1374,1367,1385,1399,1402,1404,1405,1403,1404,1398,1382,1364,1352,1345,1337,1335,1345,1365,1378,1388,1383,1374,1374,1371,1381,1377,1381,1382,1388,1396,1399,1402,1398,1390,1375,1337,1350,1344,1339,1335,1341,1368,1385,1389,1395,1400,1404,1400,1406,1409,1410,1410,1410,1409,1411,1406,1405,1402,1370,1359,1356,1365,1365,1380,1390,1400,1406,1407,1411,1408,1394,1383,1397,1404,1401,1405,1407,1400,1405,1396,1374,1372,1367,1362,1354,1354,1345,1347,1360,1370,1374,1378,1378,1381,1382,1375],"biomass":[868,873,859,877,861,863,861,871,865,862,853,837,840,852,837,849,870,869,860,840,863,855,837,875,857,844,850,862,857,856,860,859,869,856,849,833,810,811,835,849,867,874,867,867,862,869,861,859,870,822,827,825,839,828,817,825,838,846,827,826,850,863,849,842,849,860,856,854,858,882,868,868,884,881,882,899,905,903,916,903,877,881,855,853,868,884,859,878,892,891,927,937,952,952,954,938,908,907,913,933,920,933,942,927,924,910,913,933,919,926,929,909,932,928,934,956,966,975,969,953,952,946,929,941,950,952,950,940,932,923,910,923,948,942,945,937,946,952,961,958,940,931,937,910,900,894,867,857,874,877,877,877,858,848,861,871,892,886,892,894,899,896,913,922,926,928,906,868],"imports":[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,59,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],"exports":[307,250,263,254,247,252,285,284,361,396,409,402,395,369,429,432,419,455,476,426,435,391,343,332,335,282,301,283,318,312,316,333,401,411,374,364,397,373,445,483,450,464,455,441,412,423,410,344,314,279,315,311,309,292,322,377,417,393,394,388,375,255,329,466,433,412,407,464,462,457,389,380,311,261,244,248,224,219,372,255,324,301,248,132,96,0,312,389,394,398,411,381,360,380,308,330,306,298,429,410,415,424,445,449,442,498,457,532,536,526,567,560,576,613,577,558,567,594,556,551,465,468,494,520,508,484,566,572,608,629,663,641,671,662,928,970,916,935,905,862,868,887,867,870,801,761,436,392,383,383,445,500,608,694,689,683,715,773,687,821,899,774,774,753,722,669,602,600]},"kgup":{"gas":[1467,1437,1454,1480,1479,1771,2454,3551,5751,6400,6532,6949,6710,7009,6478,6252,7121,7205,6851,5741,4316,3651,2324,1982,1513,1438,1437,1439,1438,1590,2301,3163,5446,7417,7295,7884,7316,7717,7838,8438,8844,9269,7877,7046,6674,5532,3761,2974,1779,1443,1442,1444,1442,1444,1873,2693,5359,6898,6724,6716,6394,6820,7297,7577,8191,8405,8042,7224,6332,5234,4027,2529,1598,1446,1440,1442,1442,1442,1774,2750,4285,4520,4449,4346,3191,3188,3867,4656,6392,7320,7072,6520,5579,4337,3061,1868,1493,1453,1444,1446,1445,1442,1585,1611,1640,1745,1555,1743,1749,1751,2257,3078,3765,5104,5173,4507,3828,2596,2096,2009,1501,1473,1478,1421,1415,1422,1422,1422,1423,1433,1441,1445,1443,1439,1434,1435,1430,1455,1478,1455,1454,1457,1445,1445,1444,1444,1443,1444,1444,1485,1824,2537,5047,5952,5456,5548,4960,5714,6528,7036,8948,9407,8850,8223,7444,6679,5397,3854],"dam":[8890,7607,6685,6202,6088,6098,6368,7131,8846,9349,9221,9023,8102,8610,10434,12125,13346,14046,13971,13364,13277,13101,12891,12446,11594,9683,8329,7478,7478,7482,7449,8157,9784,9957,9751,9617,8971,9198,10734,11986,13280,14475,14225,13500,12726,12648,12541,12250,11468,10398,9151,8733,8753,8755,8587,9787,11286,11718,11691,11431,10698,10821,12153,13155,14315,14608,13936,14040,13829,13796,13073,13188,11627,10455,9805,9373,9409,9234,8844,9769,12176,12436,11600,10885,10642,10571,11348,12463,13752,14736,14735,14036,13785,13634,13202,12727,10585,9124,8475,8219,8231,8196,8264,9362,10863,10968,10462,10460,10413,10462,11013,12226,13433,14409,14728,14460,14001,13669,12722,12362,10746,9775,8872,8501,8261,7853,7151,6498,6446,6418,6917,7280,7402,7841,8227,9603,11604,13344,13930,13398,13017,12564,11896,11676,10794,9261,8216,7822,7700,7755,7864,8438,10482,11080,10877,10767,9949,10277,11527,13112,13978,15096,15204,14664,13744,13656,13286,12800],"lignite":[3982,3982,3982,3981,3981,3981,3981,4044,4061,4089,4093,4094,4075,4096,4064,4062,4058,4087,4065,4043,4068,4068,4020,3959,3950,4009,3825,3824,3824,3839,3798,3786,3816,3858,3855,3861,3847,3856,3877,3840,3868,3863,3866,3839,3821,3776,3801,3865,3910,3784,3784,3780,3807,3807,3857,3905,3937,3932,3941,3899,3865,3866,3890,3924,4041,4049,4036,3784,3809,3818,3814,3773,3534,3534,3489,3488,3508,3488,3648,3655,3682,3688,3674,3806,3760,3808,3846,3905,3918,3913,3882,3880,3865,3865,3866,3865,3824,3824,3794,3793,3763,3879,3903,3793,3752,3728,3736,3700,3709,3707,3739,3722,3807,3810,3792,3781,3751,3741,3828,3897,3883,3838,3838,3837,3837,3837,3867,3847,3829,3831,3891,3814,3824,3850,3851,3920,3922,3925,3916,3824,3829,3889,3912,3841,3973,3973,3891,3805,3865,3925,4010,4109,4263,4439,4428,4441,4397,4171,4212,4209,4253,4237,4209,4202,4216,4215,4193,4173],"river":[2944,2744,2544,2387,2384,2359,2334,2576,3125,3187,3062,3057,2734,2861,2802,2974,3148,3653,3571,3475,3469,3366,3204,2803,2651,2381,2268,2160,2149,2196,2366,2630,3062,3233,3162,3096,2623,2759,2770,2760,3137,3291,3620,3544,3092,2963,2860,2602,2642,2424,2255,2172,2165,2238,2487,2602,2929,3218,3104,3084,2709,2737,2762,3053,3401,3669,3681,3466,3357,3132,3033,2887,2950,2697,2370,2334,2246,2273,2588,2754,3157,3560,3175,3071,2732,2758,2794,2834,3281,3816,3793,3514,3313,3275,3141,3070,3022,2903,2551,2408,2309,2346,2472,2719,3125,3201,2959,2870,2515,2740,2858,2792,3136,3627,3699,3504,3164,3357,3179,2893,2852,2630,2480,2314,2160,2158,2307,2416,2389,2319,2304,2303,2254,2312,2455,2447,2863,3231,3340,3351,3260,3226,3022,2745,2476,2327,2032,1847,1776,1878,2097,2428,3001,3180,2970,2990,2706,2682,2825,2733,3132,3564,3661,3418,3190,3144,2963,2887],"coal":[6733,6111,5598,5252,4952,4952,5660,6527,7310,7920,8497,8425,8430,8425,8424,8463,8476,8474,8516,8516,8516,8085,7357,7027,6262,6156,6116,6069,5915,5969,6661,7678,8495,8496,8498,8450,8450,8450,8449,8524,8522,8521,8536,8521,8521,8422,8422,7756,6884,6618,6418,6146,5815,6046,6840,7931,8569,8571,8524,8525,8562,8563,8562,8540,8571,8567,8567,8567,8567,8403,8403,7767,7563,6884,6558,5923,5543,5722,6751,7911,8534,8543,7927,7253,6404,6343,7421,8217,8500,8497,8567,8567,8567,8409,8409,8240,7955,7283,7041,6303,6044,6235,6762,6901,7342,7357,7276,6398,5596,6128,6795,7814,8577,8569,8602,8602,8602,8588,8588,7742,6773,5900,4985,4226,4149,4436,5151,5623,5596,6241,6800,7169,7269,7600,7931,7974,7692,8338,8424,8418,7653,6837,6361,5452,4593,3993,3843,3769,3799,3859,4566,6248,7813,8087,8125,8133,8206,8204,8124,8547,8361,8609,8608,8435,8608,8488,8582,8582],"wind":[10350,10163,10093,10114,9992,9968,9783,9693,9760,9844,9711,9762,9690,9693,9656,9665,9624,9762,9580,9560,9504,9399,9383,9232,9041,9002,8977,9005,8978,9061,8985,8938,8968,8829,8995,8999,9026,9107,9189,9119,9145,9107,9137,9143,9003,8826,8755,8672,8695,8463,8481,8402,8436,8369,8450,8380,8387,8235,8307,8272,8284,8423,8320,8308,8278,8502,8415,8352,8399,8254,8377,8333,8057,7945,7878,7995,8026,8153,8226,8243,8117,8037,7915,8036,8179,8456,8686,8678,8571,8655,8481,8346,8364,8399,8401,8326,8582,8545,8443,8356,8190,8128,8078,7859,7800,7735,7796,7864,7951,8029,8134,8204,8195,8303,8450,8430,8553,8511,8384,8257,8339,8324,8455,8539,8514,8628,8595,8689,8651,8732,8858,9086,9256,9544,9865,10038,10159,10451,10635,10666,10726,10643,10585,10333,10355,10211,9999,9941,9913,9950,10113,9978,10005,9791,9705,9735,9743,9843,9839,9683,9391,9132,8633,8288,8130,7874,7617,7444],"solar":[17,17,17,17,19,29,58,135,771,2089,3385,4356,4650,4233,3300,2024,770,157,37,25,19,15,14,14,13,14,13,12,14,23,59,173,897,2293,3671,4753,5139,4867,3809,2435,958,215,24,17,13,13,16,15,8,8,8,10,11,17,43,148,917,2399,3859,4762,5137,4746,3808,2229,846,153,13,15,5,5,5,5,9,9,9,10,14,25,72,207,1210,3601,6078,7858,8434,8175,6846,4468,1865,513,49,19,12,11,12,13,12,12,13,13,18,32,76,236,1642,4780,7731,9385,9741,9107,7296,4305,1691,322,135,22,18,13,13,13,12,13,13,14,17,25,51,136,842,2323,3821,4794,5044,4639,3668,2298,964,182,210,17,25,23,18,18,23,24,26,30,32,42,82,180,1012,3132,5327,6746,7178,7009,5972,4064,1823,421,49,34,24,23,21,22],"oil":[1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,2,2,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,2,2,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,2,2,1,1,1,1,1,1,1,1,1,1,1,1],"geo":[1134,1135,1138,1144,1148,1150,1151,1152,1151,1150,1145,1135,1130,1117,1105,1097,1095,1093,1108,1119,1128,1130,1141,1146,1143,1145,1147,1151,1154,1157,1158,1158,1160,1168,1163,1150,1143,1129,1116,1104,1106,1109,1122,1132,1139,1146,1154,1157,1164,1166,1168,1173,1176,1180,1181,1180,1179,1178,1170,1165,1156,1147,1135,1118,1119,1121,1130,1139,1146,1152,1154,1158,1157,1157,1160,1167,1172,1175,1176,1174,1175,1176,1171,1165,1150,1136,1120,1109,1106,1113,1125,1135,1145,1151,1158,1162,1170,1173,1176,1181,1185,1186,1183,1183,1187,1188,1160,1155,1145,1128,1115,1108,1125,1127,1142,1148,1154,1160,1167,1171,1174,1176,1180,1182,1184,1186,1186,1183,1185,1181,1181,1167,1152,1147,1135,1131,1131,1136,1147,1156,1161,1166,1176,1178,1177,1182,1184,1186,1187,1189,1192,1192,1191,1195,1167,1165,1149,1135,1119,1128,1148,1143,1150,1157,1165,1169,1175,1179],"biomass":[1058,1012,1002,1001,1007,1011,1010,1013,999,1017,1026,1009,1035,997,1000,1009,999,972,981,984,975,979,996,1035,943,937,931,930,933,944,949,940,935,948,963,968,975,969,963,954,927,925,920,922,947,948,947,948,924,920,919,905,911,885,895,896,901,925,949,953,967,959,956,943,939,930,937,933,937,936,926,929,931,927,931,923,938,943,946,952,945,969,967,994,1007,1003,989,977,965,980,987,985,983,984,984,981,1035,1033,1036,1042,1041,1040,1034,1034,1081,1117,1149,1157,1157,1131,1115,1101,1079,1077,1072,1075,1073,1073,1070,1071,1094,1094,1078,1083,1080,1081,1079,1079,1085,1106,1119,1123,1124,1134,1124,1109,1087,1082,1083,1086,1080,1054,1075,1052,1060,1058,1036,1071,1047,1036,1054,1058,1065,1086,1106,1113,1129,1123,1102,1093,1081,1082,1084,1084,1085,1098,1097,1097]},"eak":{"gas":[16322,16324,16323,16323,16322,16323,16321,15538,15065,16083,16085,16109,16287,16753,16463,16149,16393,16388,16395,15778,15341,16054,16071,16072,16260,16259,16259,16261,16258,16258,16255,14810,14189,16709,16831,16827,16808,16828,16842,16852,16852,16848,16420,16026,16829,16280,15984,16822,16804,16795,16795,16797,16795,16795,16185,16801,16079,16407,16842,16844,16831,16212,16790,16843,16839,16845,16832,16130,15998,16841,16435,15978,15996,15987,15985,15987,15986,15990,15988,16005,16035,16046,16029,15889,15881,15874,15473,14775,15420,15637,15643,15650,15651,15660,15225,15226,16094,16102,16093,16095,16095,16095,16091,16092,15771,15715,15705,15685,15689,15682,15680,15705,16101,15715,15691,16100,16090,15304,16080,16085,15982,15982,15983,15983,15982,15983,15984,15984,15991,15999,15999,15990,15985,15984,15980,15976,15971,15994,16046,16023,16025,16034,16032,16032,16058,16059,16057,16053,16054,16055,15449,13474,14353,15581,15585,16113,16081,15281,15086,15551,15692,15673,15675,15677,15092,14843,15670,15646],"dam":[18186,18185,18182,18167,18158,18155,18279,18500,18167,18305,18225,18279,18202,18259,18571,18751,18632,18379,18784,18796,18780,18539,18456,18440,18254,18263,18263,18400,18397,18397,18388,18257,18486,18381,18448,18443,18384,18426,18414,18426,18472,18520,18602,18509,18255,18167,18141,18016,18531,18531,18531,18543,18540,18540,18531,18728,18729,18788,18803,18780,18694,18699,18728,18733,18812,18243,18172,18731,18618,18420,18323,18485,18815,18769,18741,18740,18736,18736,18770,18771,18983,18829,18813,18893,18723,18663,18665,18659,19146,19196,19277,19131,19164,19098,19086,19010,19289,19213,19211,19295,19303,19303,19357,19555,19533,19551,19361,19446,19422,19416,19387,19394,19378,19455,19609,19576,19443,19414,19334,19374,19259,19257,19234,19318,19304,19304,19302,19319,19335,19334,19338,19338,19336,19319,19393,19361,19407,19286,19645,19618,19577,19406,19318,19171,19611,19610,19570,19570,19567,19570,19576,19539,19648,19643,19586,19471,19492,19497,19845,19571,19794,19977,20416,20214,20123,20142,20028,20028],"lignite":[4166,4166,4166,4165,4165,4165,4165,4185,4202,4210,4214,4215,4217,4217,4206,4203,4189,4188,4186,4184,4209,4209,4161,4145,4136,4195,4011,4010,4010,4025,3939,3900,3956,3959,3965,3967,3969,3967,3964,3957,3955,3950,3948,3946,3946,3926,3951,4015,4090,3990,3990,4013,4013,4013,4018,4038,4054,4025,4027,4029,4035,4036,4020,4017,4133,4129,4157,3945,3970,3960,3961,3940,3705,3705,3705,3704,3724,3704,3819,3819,3821,3827,3833,3965,3976,3997,3995,4043,4036,4011,4008,4006,4011,4011,4007,4006,4010,4010,4010,4009,3952,4094,4124,3934,3893,3899,3907,3915,3925,3923,3919,3911,3900,3892,3889,3887,3877,3877,3978,4077,4063,4063,4063,4062,4062,4062,4092,4072,4054,4056,4081,4015,4018,4033,4034,4080,4073,4065,4022,3960,3965,4025,4086,4075,4179,4179,4179,4178,4238,4358,4358,4358,4360,4541,4530,4543,4524,4304,4336,4333,4342,4326,4304,4322,4316,4319,4317,4290],"river":[3932,3748,3667,3633,3579,3611,3724,3843,4074,4119,4077,3958,3876,3870,3904,3968,4153,4540,4547,4384,4353,4401,4248,4061,3673,3534,3487,3378,3411,3504,3649,3724,3991,4190,4156,4092,3876,3946,3920,3894,4130,4391,4411,4370,4209,4076,3958,3897,3710,3576,3549,3490,3546,3614,3735,3873,4034,4218,4179,4221,4046,3988,4072,4157,4381,4614,4602,4465,4337,4219,4138,4072,3964,3836,3630,3583,3639,3678,3823,3977,4221,4418,4245,4135,3883,3929,3892,4043,4319,4585,4535,4436,4344,4259,4113,4044,3993,3939,3729,3626,3564,3570,3661,3770,3933,4058,3958,3931,3669,3762,3877,3931,4202,4417,4502,4435,4292,4269,4133,4034,3877,3681,3614,3469,3380,3316,3517,3584,3623,3561,3586,3468,3414,3477,3622,3624,3987,4314,4398,4365,4284,4243,4094,3920,3708,3675,3520,3418,3324,3343,3472,3703,4099,4202,4105,4046,3827,3844,3937,3921,4187,4519,4589,4468,4285,4217,4032,3937],"coal":[8674,8493,8427,8267,8067,8067,8067,8126,8243,8825,8832,8840,8840,8840,8839,8844,8852,8850,8807,8807,8807,8778,8778,8778,8656,8625,8625,8655,8655,8655,8680,8719,8836,8837,8839,8827,8827,8827,8826,8795,8793,8792,8792,8792,8792,8778,8778,8778,8707,8676,8676,8698,8698,8698,8723,8813,8845,8847,8800,8817,8854,8855,8854,8816,8847,8843,8843,8843,8843,8744,8744,8744,8708,8702,8677,8679,8679,8679,8805,8828,8845,8854,8238,8255,8124,8243,8754,8754,8846,8843,8843,8843,8843,8745,8745,8745,8763,8732,8732,8759,8658,8658,8658,8729,8837,8852,8830,8833,8733,8727,8724,8725,8848,8840,8808,8808,8808,8824,8824,8824,8639,8608,8468,8488,8488,8488,8628,8664,8665,8668,8701,8667,8767,8766,8765,8757,8756,8754,8825,8819,8718,8718,8718,8693,8657,8626,8626,8628,8628,8628,8628,8694,8816,8823,8818,8842,8842,8842,8679,8748,8812,8810,8809,8809,8809,8823,8823,8823],"wind":[12467,12375,12284,12287,12235,12235,12205,12131,12077,12119,12074,12152,12092,12152,12210,12161,12133,12242,12122,12145,12030,11993,11925,11858,11328,11343,11275,11211,11189,11184,11128,11049,11058,11072,11050,11159,11308,11346,11309,11306,11262,11438,11392,11445,11244,11109,11021,10922,10861,10759,10738,10703,10721,10735,10647,10701,10664,10681,10691,10656,10691,10708,10756,10858,10961,11056,11040,11019,11028,11020,10890,10847,10372,10379,10380,10361,10387,10482,10443,10424,10441,10439,10370,10492,10628,10823,11046,11007,10929,10935,10772,10750,10778,10685,10654,10602,10676,10655,10623,10626,10503,10536,10408,10270,10172,10216,10169,10200,10291,10356,10331,10381,10435,10530,10627,10542,10599,10577,10528,10485,10434,10421,10457,10519,10562,10595,10653,10703,10707,10798,10889,11025,11192,11413,11672,11844,12037,12254,12436,12452,12514,12511,12492,12422,12373,12330,12257,12258,12351,12404,12448,12345,12360,12157,11889,11995,12001,12092,12220,12129,12014,11773,11428,10954,10710,10456,10242,10077],"solar":[519,519,519,519,520,633,685,831,1443,2791,4202,5104,5408,5068,4103,2824,1538,858,724,640,523,516,516,516,515,515,514,514,516,627,685,860,1580,3017,4503,5482,5858,5610,4593,3183,1726,923,664,628,517,514,517,517,513,513,513,515,516,625,673,839,1614,3100,4512,5550,5922,5479,4572,3000,1593,905,674,644,513,511,510,510,514,514,514,515,519,633,703,910,1935,4313,6850,8623,9280,9037,7612,5242,2630,1217,704,636,520,517,517,518,596,696,597,597,602,718,781,1003,2422,5551,8542,10364,10762,10110,8122,5311,2537,1076,887,710,605,597,597,597,596,596,597,598,601,712,755,906,1618,3114,4588,5657,5929,5547,4546,3164,1795,947,936,706,617,607,602,602,617,618,621,624,626,738,796,939,1777,3912,6144,7610,8168,7946,6799,4964,2712,1223,768,733,621,617,615,616],"oil":[223,223,223,223,223,223,223,223,223,223,223,223,223,223,223,223,223,223,223,223,223,223,223,223,223,223,223,223,223,223,223,223,223,223,223,223,223,223,223,223,223,223,223,223,223,223,223,223,223,223,223,223,223,223,223,223,223,223,223,223,223,223,223,223,223,223,223,223,223,223,223,223,223,223,223,223,223,223,223,223,223,223,223,223,223,223,223,223,223,223,223,223,223,223,223,223,223,223,223,223,223,223,223,223,223,223,224,224,223,223,223,223,223,223,223,223,223,223,223,223,223,223,223,223,223,223,223,223,223,223,224,224,223,223,223,223,223,223,223,223,223,223,223,223,223,223,223,223,223,223,223,223,223,223,224,224,223,223,223,223,223,223,223,223,223,223,223,223],"geo":[1246,1248,1251,1255,1258,1260,1261,1260,1260,1260,1259,1255,1247,1230,1219,1210,1207,1204,1217,1225,1234,1236,1247,1251,1253,1256,1258,1262,1264,1267,1267,1269,1268,1275,1273,1268,1258,1243,1231,1221,1217,1218,1229,1238,1245,1252,1258,1262,1267,1269,1270,1275,1278,1280,1281,1280,1279,1278,1273,1270,1261,1248,1237,1227,1227,1228,1237,1245,1251,1257,1260,1263,1265,1267,1269,1272,1275,1278,1277,1276,1277,1280,1276,1272,1260,1244,1231,1224,1220,1222,1234,1243,1251,1256,1262,1265,1273,1276,1279,1283,1286,1287,1288,1288,1289,1290,1265,1262,1252,1237,1225,1221,1236,1238,1248,1254,1259,1264,1269,1273,1275,1278,1280,1282,1284,1286,1287,1288,1288,1289,1285,1279,1268,1259,1247,1241,1243,1245,1254,1260,1265,1269,1276,1279,1276,1281,1284,1286,1287,1288,1289,1291,1290,1293,1291,1285,1276,1260,1253,1249,1249,1248,1254,1259,1266,1268,1274,1277],"biomass":[1351,1306,1307,1308,1309,1309,1310,1314,1302,1315,1325,1329,1334,1336,1331,1333,1294,1281,1283,1288,1286,1286,1288,1330,1287,1284,1281,1284,1287,1296,1297,1301,1293,1308,1323,1330,1335,1333,1325,1314,1289,1281,1270,1273,1298,1300,1301,1301,1297,1295,1293,1285,1264,1242,1246,1249,1253,1279,1297,1307,1317,1352,1356,1331,1321,1315,1314,1316,1315,1316,1314,1316,1298,1298,1297,1282,1299,1299,1287,1290,1300,1316,1339,1347,1358,1355,1343,1332,1318,1322,1323,1324,1321,1324,1323,1323,1374,1374,1371,1373,1375,1376,1377,1378,1429,1457,1486,1493,1503,1472,1462,1447,1418,1412,1406,1405,1402,1402,1402,1403,1419,1420,1407,1413,1416,1416,1409,1410,1416,1437,1450,1456,1462,1467,1455,1444,1428,1419,1419,1419,1418,1408,1433,1433,1422,1422,1420,1426,1429,1429,1429,1431,1434,1454,1472,1480,1486,1482,1483,1474,1457,1451,1449,1450,1447,1451,1451,1449]},"fx":{"EURTRY":[55.4804,55.2432,55.0916,54.9838,54.9838,54.9838,55.3512],"USDTRY":[50.838,50.8592,50.8851,50.8999,50.8999,50.8999,51.0205]},"nb":{"BG":[218.43,199.43,213.71,207.58,206.82,204.7,205,212.45,263,289.04,276.15,260.68,235.95,222.83,219.24,222.46,279.22,295.24,299.63,302.84,294.36,297.39,287.33,256.94,230.46,218.46,230.9,243.54,255.72,249.65,255.72,251.15,336.78,398.22,360.84,317.32,286.99,275.73,268.18,293.34,365.33,401.45,383.13,350.87,363.17,362.33,365.95,355.85,309.86,264.42,339.15,325.99,316,291.94,302.88,340.24,464.47,573.35,620.07,528.89,533.6,538.35,580.52,539.99,619.81,600.01,580.27,585.11,587.68,627.06,555.31,403.49,329.95,290,295.45,281.6,277.73,269.76,272.25,292.54,388.96,632.81,668.18,646.53,617.7,553.76,514.93,550.94,583.72,645.97,672.12,739.54,688.59,604.39,451.05,340.33,305.68,270.06,252.01,245,247.79,248.41,255.8,262.74,265.15,267.55,279.39,298.77,317.28,327.95,334.66,345.49,335.11,348.55,352.24,346.88,336.34,324.1,318.51,285.52,276.76,253.6,240.16,231.59,224.8,216.73,224.08,227.1,235.67,239.95,249.75,263.67,264.83,265.28,270.62,267.53,269.49,309.19,329.72,334.59,324.72,331.37,333.12,299.66,284.43,264.89,263.24,259.88,261.34,264.35,263.48,282.77,397.33,600,658.07,529.33,527.97,531.45,537.28,557.3,549.95,638.14,559.82,547.6,536.71,627.21,509.58,399.1],"GR":[217.13,199.43,210.51,207.58,206.82,204.7,205,212.45,214.49,210.69,99.71,196.04,197.12,196.62,213.48,197.12,228.32,275.62,284.46,296.84,283.66,288.07,259.76,241.98,227.02,215.05,186.13,218.26,217.05,216.52,219.71,238.68,228.47,221.16,195.15,115.13,90.12,70.12,99.79,192.45,225.16,277.77,363.68,350.87,363.17,362.03,330.26,285,263.27,234.8,247.96,241.55,238.74,231.96,233.01,277.54,315.02,340.12,318.13,186.95,63.11,51.2,69.61,209.78,277.43,364.5,480.34,442.25,400,402.38,430.09,359.15,328.03,238.47,258.81,253.13,242.78,250,250,274.37,293.31,339.08,169.38,42.43,38.29,10.26,62.26,135.3,284.62,238.33,463.21,597.96,623.81,582.03,448.75,296.05,280.18,221.02,249.71,245,247.79,246.84,254.16,262.74,265.15,261.37,264.14,247.19,195.1,113.64,147.18,280.74,335.11,348.55,352.24,346.88,336.34,324.1,318.51,285.52,276.76,253.6,225.17,229.6,220.25,215.38,212.67,211.4,213.4,212.08,227,219.3,179.54,180.56,195.1,207.12,221.65,260.24,311.18,334.59,324.72,331.37,317.27,260.9,224.88,226.57,207.56,215.94,205.58,203.91,210.01,211.22,385.77,373.12,247.98,195.1,186.72,184.47,196.62,211.4,301.96,555.46,559.82,547.6,531.46,521.14,468.1,386.84]},"links":{"net":[-307,-250,-263,-254,-247,-252,-285,-284,-361,-396,-409,-402,-395,-369,-429,-432,-419,-455,-476,-426,-435,-391,-343,-332,-335,-282,-301,-283,-318,-312,-316,-333,-401,-411,-374,-364,-397,-373,-445,-483,-450,-464,-455,-441,-412,-423,-410,-344,-314,-279,-315,-311,-309,-292,-322,-377,-417,-393,-394,-388,-375,-255,-329,-466,-433,-412,-407,-464,-462,-457,-389,-380,-311,-261,-244,-248,-224,-219,-372,-255,-324,-301,-248,-132,-96,59,-312,-389,-394,-398,-411,-381,-360,-380,-308,-330,-306,-298,-429,-410,-415,-424,-445,-449,-442,-498,-457,-532,-536,-526,-567,-560,-576,-613,-577,-558,-567,-594,-556,-551,-465,-468,-494,-520,-508,-484,-566,-572,-608,-629,-663,-641,-671,-662,-928,-970,-916,-935,-905,-862,-868,-887,-867,-870,-801,-761,-436,-392,-383,-383,-445,-500,-608,-694,-689,-683,-715,-773,-687,-821,-899,-774,-774,-753,-722,-669,-602,-600],"ntcImp":{"BG":432,"GR":216},"ntcExp":{"BG":334,"GR":166},"allocExp":{"BG":[130,130,130,130,130,130,130,130,130,130,130,130,130,130,130,130,130,130,130,130,130,130,130,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,4,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4],"GR":[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0]},"allocImp":{"BG":[539,539,539,539,539,539,539,539,539,539,539,539,539,539,539,539,539,539,539,539,539,539,539,372,704,704,704,704,704,704,704,704,704,704,704,704,704,704,704,704,704,704,704,704,704,704,704,704,712,712,712,712,712,712,712,712,712,712,712,712,712,712,712,712,712,712,712,712,712,712,712,712,704,704,704,704,704,704,704,704,704,704,704,704,704,704,704,704,704,704,704,704,704,704,704,704,792,792,792,792,792,792,792,792,792,792,792,792,792,792,792,792,792,792,792,792,792,792,792,792,800,800,800,800,800,800,800,800,800,800,800,800,800,800,800,800,800,800,800,800,800,800,800,800,800,800,800,800,800,800,800,800,800,800,800,800,800,800,800,800,800,800,800,800,800,800,800,800],"GR":[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0]},"capPriceExpBG":[154.57,154.57,154.57,154.57,154.57,154.57,154.57,163,154.57,154.57,154.57,154.57,154.57,183,209,176,169,172,188,186,200,183,154.57,110,142,135,143,137,131,125,160,177,165,147,131,112,111,118,170,177,190,207,196,195.7,198.55,190,174.8,168.15,157.67,156.67,170.67,158.57,155,200,229,277,241,200,200,200,200,200,241,270,257,242.97,253,254,258,252,202,156,230,215,220,190,190,225,250,315.4,465.46,463.18,322.65,293.54,250,256.8,271.5,346.6,354.2,410.87,473.31,393.48,300,300,200,172,199,199,199,186,180,183,230,325,325,325,325,300,295,309,321,325,325,325,325,325,250,190,175,139,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,173,168,176,169,161,175,256.17,418.91,469.16,423.53,363.13,307.07,318.87,291.57,316.87,334.17,354.07,355.15,364.97,354.17,292.87,199.77,190,157]}};
+/* Turkey merit-order model. Quantities GW, prices TRY/MWh. */
+const FUELS=[
+ {k:'wind',n:'Wind',s:'Wind',c:'#58e2c2'},
+ {k:'solar',n:'Solar',s:'Solar',c:'#f7e53b'},
+ {k:'river',n:'Run-of-river hydro',s:'River',c:'#7fd3ff'},
+ {k:'geo',n:'Geothermal',s:'Geoth.',c:'#ff8a9a'},
+ {k:'biomass',n:'Biomass & waste heat',s:'Biomass',c:'#93c360'},
+ {k:'nuclear',n:'Nuclear',s:'Nuclear',c:'#b94fd6'},
+ {k:'dambase',n:'Dam hydro, base flow',s:'Dam base',c:'#8a8fff'},
+ {k:'dam',n:'Dam hydro',s:'Dam',c:'#4b53ff'},
+ {k:'lignite',n:'Lignite & local coal',s:'Lignite',c:'#a77b5b'},
+ {k:'coal',n:'Imported coal',s:'Imp. coal',c:'#9a98c4'},
+ {k:'imports',n:'Imports',s:'Imports',c:'#7d9cf0'},
+ {k:'gas',n:'Natural gas',s:'Gas',c:'#ff9a52'},
+ {k:'gasmr',n:'Gas, must-run (CHP, take-or-pay)',s:'Gas MR',c:'#ffc49a'},
+ {k:'damx',n:'Dam hydro, spare',s:'Dam spare',c:'#2f36b8'},
+ {k:'oil',n:'Fuel oil & other',s:'Oil',c:'#d9407f'},
+ {k:'exports',n:'Export bids',s:'Export bid',c:'#d9e1ec'},
+ {k:'cap',n:'Price cap',s:'Cap',c:'#fa394e'}];
+const LINKNAME={BG:'Bulgaria',GR:'Greece',OTH:'Other borders (Georgia, Nakhchivan, Iraq, Syria)'};
+/* gas: BOTAS tariff in TL per Sm3 at 9155 kcal/Sm3 gross = 10.64 kWh */
+const DEF={gasTl:18,gasKwh:10.64,gasEffBest:55,gasEffWorst:40,gasBid:0.95,gasVom:110,
+ api2:134,freight:-30,coalKcal:6000,coalEffBest:41,coalEffWorst:34,coalVom:150,
+ lignite:1600,ren:0,nuclear:300,oil:5200,damSpare:1.0,
+ co2:0,gasEf:0.202,coalEf:0.341,ligEf:0.40,
+ cap:4500,floor:0,
+ availAdj:{gas:0,coal:0,lignite:0},
+ sched:'kgup',trade:true,tradeK:1,spread:300,damMode:'water',damWV:0.7,damSpread:0.15,damBase:1,gasMust:3};
+const PRESETS={base:{}};
+function fx(D,day){return {eur:D.fx.EURTRY[day],usd:D.fx.USDTRY[day]}}
+function gasCost(D,A,day,eff){const th=A.gasTl/(A.gasKwh/1000);return ((th+A.co2*fx(D,day).eur*A.gasEf)/(eff/100)+A.gasVom)*A.gasBid}
+function coalCost(D,A,day,eff){const mwhPerT=A.coalKcal*4.1868/3600;const th=(A.api2+A.freight)*fx(D,day).usd/mwhPerT;return (th+A.co2*fx(D,day).eur*A.coalEf)/(eff/100)+A.coalVom}
+function ligCost(D,A,day){return A.lignite+A.co2*fx(D,day).eur*A.ligEf/0.34}
+const f3=x=>(x||0)/1000;
+function hour(D,i,A){
+ const day=Math.floor(i/24),src=(A.sched==='kgup'&&D.kgup)?D.kgup:D.gen,h={},rt={};
+ for(const k in D.gen)rt[k]=f3(D.gen[k][i]);
+ for(const k in src)h[k]=f3(src[k][i]);
+ const av=k=>D.eak&&D.eak[k]?f3(D.eak[k][i]):0;
+ const B=[];const add=(k,cap,c0,c1,extra)=>{if(cap>0.0005)B.push(Object.assign({k,cap,c0,c1:c1==null?c0:c1},extra||{}))};
+ add('wind',h.wind,A.ren);add('solar',h.solar,A.ren);add('river',h.river,A.ren);add('geo',h.geo,A.ren);add('biomass',h.biomass,A.ren);add('nuclear',h.nuclear,A.nuclear);
+ /* dam: scheduled output is price-taking (hydro operators place it in the peak); unused available dam capacity offers at a water value tied to gas */
+ const gmid=gasCost(D,A,day,(A.gasEffBest+A.gasEffWorst)/2);
+ if(A.damMode==='water'){
+  /* base flow: the day's lowest scheduled dam output runs whatever the price (irrigation, minimum flows); output above it bids a water value tied to gas */
+  let mn=Infinity;for(let k=day*24;k<day*24+24;k++)mn=Math.min(mn,f3(src.dam[k]));const base=Math.min(h.dam,mn*A.damBase),peak=h.dam-base;
+  add('dambase',base,A.ren);const n=3;for(let j=0;j<n;j++)add('dam',peak/n,gmid*A.damWV*(1+A.damSpread*(j-1)),null,{seg:j})}
+ else add('dam',h.dam,A.ren);
+ const lcap=Math.max(av('lignite')+A.availAdj.lignite,h.lignite);add('lignite',lcap,ligCost(D,A,day));
+ const ccap=Math.max(av('coal')+A.availAdj.coal,h.coal);
+ for(let j=0;j<3;j++){const e0=A.coalEffBest-(A.coalEffBest-A.coalEffWorst)*j/3,e1=A.coalEffBest-(A.coalEffBest-A.coalEffWorst)*(j+1)/3;add('coal',ccap/3,coalCost(D,A,day,e0),coalCost(D,A,day,e1),{seg:j})}
+ const gcap0=Math.max(av('gas')+A.availAdj.gas,h.gas),must=Math.min(gcap0,A.gasMust);
+ add('gasmr',must,A.ren);const gcap=gcap0-must;
+ for(let j=0;j<4;j++){const e0=A.gasEffBest-(A.gasEffBest-A.gasEffWorst)*j/4,e1=A.gasEffBest-(A.gasEffBest-A.gasEffWorst)*(j+1)/4;add('gas',gcap/4,gasCost(D,A,day,e0),gasCost(D,A,day,e1),{seg:j})}
+ const damSpare=Math.max(0,av('dam')-h.dam);
+ add('damx',damSpare,Math.min(A.cap,gmid*A.damSpare));
+ add('oil',Math.max(av('oil'),h.oil,0.05),A.oil);
+ /* links: Bulgaria and Greece can trade on price; other borders (Georgia, Nakhchivan, Iraq, Syria islands) stay at actual flows */
+ const L=D.links,net=f3(L.net[i]),ex=D.fx.EURTRY[day];
+ const lk=['BG','GR'].map(l=>({l,p:D.nb[l][i]==null?null:D.nb[l][i]*ex,ntcI:f3(L.ntcImp[l])*A.tradeK,ntcE:f3(L.ntcExp[l])*A.tradeK,alloc:f3((L.allocExp[l]||[])[i]||0)}));
+ const bgGrAct=A.trade?lk.reduce((s,x)=>s+x.alloc,0):0;
+ const other=net+bgGrAct; /* net flow on all other borders (+ = import) */
+ if(A.trade)lk.forEach(x=>{if(x.p!=null)add('imports',x.ntcI,Math.max(A.floor,x.p+A.spread),null,{link:x.l})});
+ if(other>0)add('imports',other,A.ren,null,{link:'OTH',fixed:true});
+ B.sort((a,b)=>a.c0-b.c0||a.c1-b.c1);
+ let x=0;B.forEach(b=>{b.x0=x;x+=b.cap;b.x1=x});
+ /* demand: domestic consumption inelastic; fixed exports added; priced links bid for exports */
+ const cons=f3(D.cons[i]);
+ const fixedExp=Math.max(0,-other);
+ const Qd=cons+fixedExp;
+ const ex2=A.trade?lk.filter(x=>x.p!=null&&x.ntcE>0).map(x=>({k:'export',l:x.l,q:x.ntcE,p:Math.min(A.cap,Math.max(A.floor,x.p-A.spread))})).sort((a,b)=>b.p-a.p):[];
+ const Dm=[{k:'domestic',q:Qd,p:Infinity}].concat(ex2);
+ let y=0;Dm.forEach(d=>{d.x0=y;y+=d.q;d.x1=y});
+ const top=B.length?B.at(-1).x1:0;
+ const S=q=>{for(const b of B)if(q<=b.x1+1e-9)return b.c0+(b.c1-b.c0)*Math.max(0,q-b.x0)/b.cap;return Infinity};
+ const Dp=q=>{for(const d of Dm)if(q<d.x1-1e-9)return d.p;return -Infinity};
+ let q=0;const step=0.01,tot=Math.min(top,y);
+ while(q<tot&&S(q+step)<Dp(q+step))q+=step;
+ let Q=Math.min(q,tot),price,marg=null;
+ if(Qd>top+1e-6){Q=top;price=A.cap;marg='cap'}
+ else{const sp=S(Math.min(Q+step,top)),dp=Dp(Q+step);
+  price=isFinite(dp)?Math.min(sp,Math.max(dp,S(Q))):sp;if(Q>=y-1e-6){price=S(y);Q=y}
+  for(const b of B)if(Q<=b.x1+1e-9){marg=b.k;break}
+  if(isFinite(dp)&&Math.abs(price-dp)<1e-9&&dp<sp-1e-9&&Q<y-1e-6)marg='exports';
+  if(price>A.cap){price=A.cap;marg='cap'}}
+ price=Math.max(A.floor,price);
+ let setLink=null;if(marg==='exports'){const d=Dm.find(d=>d.l&&Q>=d.x0-1e-9&&Q<d.x1+1e-9);setLink=d?d.l:null}else if(marg==='imports'){const b=B.find(b=>b.link&&Q>=b.x0-1e-9&&Q<=b.x1+1e-9);setLink=b?b.link:null}
+ const mflow={};B.filter(b=>b.link&&!b.fixed).forEach(b=>mflow[b.link]=(mflow[b.link]||0)+Math.max(0,Math.min(b.cap,Q-b.x0)));
+ Dm.filter(d=>d.l).forEach(d=>mflow[d.l]=(mflow[d.l]||0)-Math.max(0,Math.min(d.q,Q-d.x0)));
+ const expC=ex2.reduce((s,e)=>s+e.q,0),expCleared=Math.max(0,Q-Qd);
+ return {B,Dm,Q,Qd,cons,price,marg,h,rt,lk,net,other,day,expC,expCleared,fixedExp,mflow,setLink,damSpare};
+}
+if(typeof module!=='undefined')module.exports={FUELS,DEF,PRESETS,hour,LINKNAME,gasCost,coalCost,ligCost};
+
+{
+const N=168,DAYS=['Tue 1','Wed 2','Thu 3','Fri 4','Sat 5','Sun 6','Mon 7'];
+const FM=Object.fromEntries(FUELS.map(f=>[f.k,f]));
+const clone=o=>JSON.parse(JSON.stringify(o));
+let TGT='ptf',CUR='TRY';let A=clone(DEF);let cur=19,timer=null,res=[];
+const TN={ptf:'PTF',smf:'SMF'};const obs=()=>TGT==='ptf'?D.ptf:D.smf;const oth=()=>TGT==='ptf'?D.smf:D.ptf;
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const f0=v=>(Math.round(v)||0).toLocaleString('en-GB'),f1=v=>(Math.round(v*10)/10).toFixed(1);
+const SYM={TRY:'₺',EUR:'€',USD:'$'};
+const rate=i=>CUR==='TRY'?1:CUR==='EUR'?D.fx.EURTRY[Math.floor(i/24)]:D.fx.USDTRY[Math.floor(i/24)];
+const cv=(v,i)=>v==null?null:v/rate(i);
+const money=(v,i)=>{const x=cv(v,i);return `${x<0?'−':''}${SYM[CUR]}${f0(Math.abs(x))}`};
+const hl=i=>`${DAYS[Math.floor(i/24)]} Dec, ${String(i%24).padStart(2,'0')}:00`;
+const nm=k=>FM[k]?FM[k].n:k;
+const ALL=o=>{const r=[];for(let i=0;i<N;i++)r.push(hour(D,i,o));return r};
+function stats(r,t){const p=r.map(x=>x.price),ix=[];for(let i=0;i<N;i++)if(t[i]!=null)ix.push(i);const n=ix.length;let mp=0,mm=0;ix.forEach(i=>{mp+=cv(p[i],i);mm+=cv(t[i],i)});mp/=n;mm/=n;let c=0,vx=0,vy=0,ae=0;
+ ix.forEach(i=>{const a=cv(p[i],i),b=cv(t[i],i);c+=(a-mp)*(b-mm);vx+=(a-mp)**2;vy+=(b-mm)**2;ae+=Math.abs(a-b)});return {mp,mm,mae:ae/n,corr:c/Math.sqrt(vx*vy||1)}}
+$('days').innerHTML=DAYS.map((d,j)=>`<button data-d="${j}">${d}</button>`).join('');
+$('days').addEventListener('click',e=>{const b=e.target.closest('button');if(b)go(+b.dataset.d*24+(cur%24))});
+function leg1(){$('leg1').innerHTML=`<span><span class="lk" style="border-color:var(--dem)"></span>Demand (steps are export bids)</span><span><span class="lk" style="border-color:var(--obs)"></span><b>Observed ${TN[TGT]}</b></span><span><span class="lk" style="border-color:var(--ssp);border-top-style:dotted"></span>${TN[TGT==='ptf'?'smf':'ptf']}</span><span><span class="lk" style="border-color:var(--yellow);border-top-style:dashed"></span>Price cap</span><span><span class="sw" style="background:#fff;border-radius:50%"></span>Modelled clearing point</span>`}
+const WK=['geo','biomass','river','lignite','coal','dam','wind','solar','gas','oil','imports'];
+function leg2(){$('leg2').innerHTML=WK.map(k=>`<span><span class="sw" style="background:${FM[k].c}"></span>${FM[k].s}</span>`).join('')+`<span><span class="lk" style="border-color:var(--obs)"></span><b>Observed</b></span><span><span class="lk" style="border-color:#fff;border-top-style:dashed"></span>Modelled</span><span><span class="lk" style="border-color:var(--ssp);border-top-style:dotted"></span>${TN[TGT==='ptf'?'smf':'ptf']}</span>`}
+const resShare=r=>{const h=r.rt,t=Object.keys(h).filter(k=>k!=='imports'&&k!=='exports').reduce((s,k)=>s+h[k],0);return (h.wind+h.solar+h.river+h.dam+h.geo+h.biomass)/t*100};
+function kpis(){
+ const r=res[cur],m=obs()[cur],has=m!=null,gap=has?cv(m,cur)-cv(r.price,cur):0;
+ const tol=CUR==='TRY'?150:3;
+ const gm=gasCost(D,A,r.day,(A.gasEffBest+A.gasEffWorst)/2);
+ const t=[[`Observed ${TN[TGT]}`,has?money(m,cur):'n/a',has?`per MWh, ${TGT==='ptf'?'day-ahead market':'balancing market'}`:'not published'],['Modelled price',money(r.price,cur),`set by ${nm(r.marg).toLowerCase()}`],
+ ['Market vs model',has?`${gap>=0?'+':'−'}${SYM[CUR]}${f0(Math.abs(gap))}`:'n/a',!has?'':Math.abs(gap)<tol?'model explains this hour':gap>0?'market above model':'market below model'],
+ ['Demand',`${f1(r.cons)} GW`,`consumption, plus ${f1(r.fixedExp+r.expCleared)} GW exports`],
+ ['Renewables share',`${f0(resShare(r))}%`,'of real-time output, incl. hydro'],['Gas plant cost',money(gm,cur),`mid-fleet, at ${f0((A.gasEffBest+A.gasEffWorst)/2)}% eff.`]];
+ $('kpis').innerHTML=t.map(([l,n,s],j)=>{let v=n;if(j===2&&has&&Math.abs(gap)>=0.5)v=`<span class="${gap>0?'up':'dn'}"><span class="tri">${gap>0?'&#9650;':'&#9660;'}</span>${SYM[CUR]}${f0(Math.abs(gap))}</span>`;return `<div class="kpi"><div class="l">${l}</div><div class="num">${v}</div><div class="s">${esc(s)}</div></div>`}).join('');
+}
+const nice=m=>{const c=[1,2,2.5,5,10];const e=Math.pow(10,Math.floor(Math.log10(m)));for(const k of c)if(k*e>=m)return k*e;return 10*e};
+const cs=$('cs');
+function drawCurve(){
+ const W=cs.clientWidth,H=cs.clientHeight;if(!W||!H)return;
+ const r=res[cur],small=W<520,ml=small?46:60,mr=14,mt=16,mb=36,K=rate(cur);
+ const last=r.B.at(-1).x1,dx=r.Dm.at(-1).x1;
+ const xmax=Math.ceil((Math.max(last,dx)+1)/5)*5;
+ const ytop=Math.max(A.cap,r.price,obs()[cur]||0)*1.12/K,ystep=nice(ytop/6),ymax=Math.ceil(ytop/ystep)*ystep;
+ const X=v=>ml+v/xmax*(W-ml-mr),Y=v=>H-mb-Math.max(-ymax*0.03,Math.min(v/K,ymax))/ymax*(H-mt-mb);
+ let s='';
+ for(let p=0;p<=ymax+1e-9;p+=ystep){s+=`<line x1="${ml}" x2="${W-mr}" y1="${Y(p*K)}" y2="${Y(p*K)}" stroke="rgba(255,255,255,.13)" stroke-dasharray="3 4"/><text x="${ml-6}" y="${Y(p*K)+4}" text-anchor="end">${SYM[CUR]}${f0(p)}</text>`}
+ for(let g=0;g<=xmax;g+=small?20:10)s+=`<text x="${X(g)}" y="${H-mb+18}" text-anchor="middle">${g}</text>`;
+ s+=`<text x="${W-mr}" y="${H-4}" text-anchor="end">GW</text>`;
+ const minh=6,base=H-mb,Q=r.Q;
+ r.B.forEach(b=>{const col=FM[b.k]?FM[b.k].c:'#888';
+  const parts=b.x0<Q&&b.x1>Q?[[b.x0,Q,1],[Q,b.x1,.25]]:[[b.x0,b.x1,b.x1<=Q+1e-9?1:.25]];
+  parts.forEach(([a,z,op])=>{const ya=b.c0+(b.c1-b.c0)*(a-b.x0)/b.cap,yz=b.c0+(b.c1-b.c0)*(z-b.x0)/b.cap;
+   const y0=Math.min(Y(ya),base-minh),y1=Math.min(Y(yz),base-minh);
+   s+=`<path d="M${X(a)},${base} L${X(a)},${y0} L${X(z)},${y1} L${X(z)},${base}Z" fill="${col}" fill-opacity="${op}" stroke="#1f2150" stroke-width=".8"/>`})});
+ const grp=[];r.B.forEach(b=>{const g=grp.at(-1);if(g&&g.k===b.k)g.x1=b.x1;else grp.push({k:b.k,x0:b.x0,x1:b.x1,c:b.c0})});
+ grp.forEach(g=>{const w=X(g.x1)-X(g.x0),t=FM[g.k]?FM[g.k].s:g.k;if(w>t.length*7+8){const yy=Math.min(Y(g.c),base-minh);s+=`<text class="hl" x="${(X(g.x0)+X(g.x1))/2}" y="${Math.max(mt+12,yy-6)}" text-anchor="middle">${t}</text>`}});
+ s+=`<line x1="${ml}" x2="${W-mr}" y1="${Y(A.cap)}" y2="${Y(A.cap)}" stroke="var(--yellow)" stroke-width="1.2" stroke-dasharray="6 5"/><text x="${W-mr-4}" y="${Y(A.cap)-6}" text-anchor="end" style="fill:var(--yellow)">price cap ${money(A.cap,cur)}</text>`;
+ let d=`M${X(r.Qd)},${mt}`;let px=r.Qd;r.Dm.slice(1).forEach(e=>{d+=` L${X(px)},${Y(e.p)} L${X(e.x1)},${Y(e.p)}`;px=e.x1});d+=` L${X(px)},${base}`;
+ s+=`<path d="${d}" fill="none" stroke="var(--dem)" stroke-width="2.2"/>`;
+ const o2=oth()[cur],mo=obs()[cur],mid=mo==null?r.price:mo;
+ if(o2!=null)s+=`<line x1="${ml}" x2="${W-mr}" y1="${Y(o2)}" y2="${Y(o2)}" stroke="var(--ssp)" stroke-width="1.5" stroke-dasharray="2 4"/>`;
+ if(mo!=null)s+=`<line x1="${ml}" x2="${W-mr}" y1="${Y(mid)}" y2="${Y(mid)}" stroke="var(--obs)" stroke-width="2.5"/>`;
+ s+=`<line x1="${ml}" x2="${X(Q)}" y1="${Y(r.price)}" y2="${Y(r.price)}" stroke="#fff" stroke-width="1.1" stroke-dasharray="5 4"/>`;
+ s+=`<circle cx="${X(Q)}" cy="${Y(r.price)}" r="6" fill="#fff" stroke="#1f2150" stroke-width="2"/>`;
+ s+=`<text class="hl" x="${X(r.Qd)-8}" y="${mt+12}" text-anchor="end">Demand ${f1(r.Qd)} GW</text>`;
+ const midY=Y(mid),modY=Y(r.price),apart=Math.abs(midY-modY)>18;
+ if(mo!=null)s+=`<text class="hl" x="${ml+8}" y="${midY-7}" style="fill:var(--obs)">${TN[TGT]} ${money(mid,cur)}</text>`;
+ s+=`<text class="hl" x="${ml+8}" y="${apart?(modY>midY?modY+17:modY-7):midY+17}">Model ${money(r.price,cur)}</text>`;
+ cs.innerHTML=s;
+}
+new ResizeObserver(drawCurve).observe(cs);
+function bars(){
+ const r=res[cur],h=r.rt;
+ const list=['gas','coal','lignite','dam','river','wind','solar','geo','biomass','nuclear','oil'].filter(k=>(D.gen[k]||[]).some(v=>v>0)).map(k=>[k,h[k]||0]);
+ list.push(['imports',h.imports||0]);
+ const mx=Math.max(...list.map(x=>x[1]),1);
+ const row=(lab,v,c,cls)=>`<div class="bar"${cls?` style="color:var(--mute)"`:''}><span><span class="sw" style="background:${c}"></span>${lab}</span><span class="t"><i style="width:${v/mx*100}%;background:${c}"></i></span><span class="v">${f1(v)}</span></div>`;
+ $('bars').innerHTML=list.map(([k,v])=>row(FM[k].n,v,FM[k].c)).join('')+row('Exports',h.exports||0,'#77769f',1);
+ const mo=obs()[cur],gap=mo==null?0:mo-r.price,tol=150;let t;
+ if(mo==null)t='No observed price for this hour.';
+ else if(r.marg==='cap'&&Math.abs(gap)<tol)t=`The market hit the ${money(A.cap,cur)} price cap, and so does the model: demand exceeds every offer below the cap.`;
+ else if(Math.abs(gap)<tol)t=`The modelled ${nm(r.marg).toLowerCase()} price explains this hour within ${money(Math.abs(gap),cur)}.`;
+ else if(r.setLink)t=`${r.marg==='exports'?'An export bid to':'An import offer from'} ${LINKNAME[r.setLink]} sets the modelled price. The observed price sits ${money(Math.abs(gap),cur)} ${gap>0?'above':'below'} it.`;
+ else if(gap>0)t=`Observed price is ${money(gap,cur)} above the model. ${mo>=A.cap-1?'The market cleared at the cap: bids for more power than was offered below it.':'Dam hydro operators price their water close to the cap in tight hours, and plant start-up costs and ramp limits are not in the model.'}`;
+ else t=`Observed price is ${money(-gap,cur)} below the model: plants bid below their full fuel cost (contracts, take-or-pay gas, avoiding a shutdown), or dam hydro released more water than planned.`;
+ $('gapnote').textContent=t;
+}
+function links(){
+ const r=res[cur],m=obs()[cur]==null?r.price:obs()[cur],day=r.day;
+ $('lnbh').textContent=`Neighbour ${SYM[CUR]}/MWh`;
+ $('lnote').textContent=A.trade?`Bulgaria and Greece can import at their day-ahead price plus ${money(A.spread,cur)}, or export at it less the spread, up to ${f0(A.tradeK*100)}% of the published line capacity. The other borders stay at their actual net flow. For Bulgaria and Greece EPİAŞ publishes allocated capacity rather than physical flow, so that is what the flow column shows (negative = export).`:'All borders are fixed at the actual net flow: exports add to demand, imports enter supply at zero cost.';
+ const rows=r.lk.map(x=>({n:LINKNAME[x.l],act:-(D.links.allocExp[x.l][cur]||0),cap:f0(D.links.ntcImp[x.l]*A.tradeK)+' / '+f0(D.links.ntcExp[x.l]*A.tradeK),mf:A.trade?f0((r.mflow[x.l]||0)*1000):'n/a',p:x.p}));
+ rows.push({n:LINKNAME.OTH,act:r.other*1000,cap:'n/a',mf:'as actual',p:null});
+ $('ltab').tBodies[0].innerHTML=rows.map(x=>{const sp=x.p==null?null:x.p-m;
+  return `<tr><td>${esc(x.n)}</td><td class="n">${f0(x.act)}</td><td class="n">${x.cap}</td><td class="n">${x.mf}</td><td class="n">${x.p==null?'n/a':money(x.p,cur)}</td><td class="n ${sp==null?'':sp>0?'pos':'negc'}">${sp==null?'':(sp>0?'+':'−')+SYM[CUR]+f0(Math.abs(cv(sp,cur)))}</td></tr>`}).join('')+`<tr><td><b>Net, all borders</b></td><td class="n"><b>${f0(r.net*1000)}</b></td><td class="n"></td><td class="n"></td><td class="n"></td><td class="n"></td></tr>`;
+}
+const VERS=()=>{const b=clone(DEF);return [
+ ['Real-time output, links at actual flows',Object.assign(clone(b),{sched:'rt',trade:false})],
+ ['Day-ahead plan (KGÜP), links at actual flows',Object.assign(clone(b),{trade:false})],
+ ['Day-ahead plan, links trade on neighbour prices (default)',clone(b)],
+ ['What-if: Bulgaria and Greece links 10× larger',Object.assign(clone(b),{tradeK:10})],
+ ['Dam hydro as a price-taker (no water value)',Object.assign(clone(b),{damMode:'fixed'})],
+ ['Your current settings',null]]};
+function fits(){
+ const cell=s=>`<td class="n">${SYM[CUR]}${f0(s.mae)}</td><td class="n">${s.corr.toFixed(2)}</td>`;
+ $('fitnote').textContent=`Mean absolute error in ${SYM[CUR]}/MWh and correlation over all 168 hours. Lower error is better. A flat line at the weekly average PTF scores ${SYM[CUR]}${f0(flat())}.`;
+ $('ftab').tBodies[0].innerHTML=VERS().map(([l,o])=>{const rr=o?ALL(o):res;const a=stats(rr,D.ptf),b=stats(rr,D.smf);return `<tr${o?'':' style="background:rgba(88,226,194,.12)"'}><td>${l}</td>${cell(a)}${cell(b)}</tr>`}).join('');
+ const cnt={};res.forEach(r=>cnt[r.marg]=(cnt[r.marg]||0)+1);
+ $('mgnote').textContent='What sets the modelled price under your current settings, hours out of 168:';
+ $('mgbars').innerHTML=Object.entries(cnt).sort((a,b)=>b[1]-a[1]).map(([k,v])=>`<div class="bar"><span><span class="sw" style="background:${FM[k]?FM[k].c:'#888'}"></span>${esc(nm(k))}</span><span class="t"><i style="width:${v/N*100}%;background:${FM[k]?FM[k].c:'#888'}"></i></span><span class="v">${v}</span></div>`).join('');
+}
+function flat(){const p=D.ptf.map((v,i)=>cv(v,i));const m=p.reduce((a,b)=>a+b,0)/N;return p.reduce((s,v)=>s+Math.abs(v-m),0)/N}
+const ws=$('ws');let wsGeo=null;
+function drawWeek(){
+ const W=ws.clientWidth,H=ws.clientHeight;if(!W||!H)return;
+ const small=W<520,ml=small?46:60,mr=10,mt=8,gp=26,mb=24,h1=(H-mt-gp-mb)*0.5,h2=H-mt-gp-mb-h1;
+ const X=i=>ml+i/(N-1)*(W-ml-mr);
+ const val=(k,i)=>res[i].rt[k]||0;
+ let mxg=0;for(let i=0;i<N;i++)mxg=Math.max(mxg,WK.reduce((s,k)=>s+val(k,i),0));
+ const gmax=Math.ceil(mxg/10)*10,Yg=v=>mt+h1-v/gmax*h1;let s='',base=new Array(N).fill(0);
+ for(let g=0;g<=gmax;g+=small?gmax/2:gmax/4)s+=`<line x1="${ml}" x2="${W-mr}" y1="${Yg(g)}" y2="${Yg(g)}" stroke="rgba(255,255,255,.13)" stroke-dasharray="3 4"/><text x="${ml-6}" y="${Yg(g)+4}" text-anchor="end">${f0(g)} GW</text>`;
+ WK.forEach(k=>{const top=base.map((b,i)=>b+val(k,i));
+  s+=`<path d="M${top.map((v,i)=>`${X(i).toFixed(1)},${Yg(v).toFixed(1)}`).join('L')}L${base.map((v,i)=>`${X(i).toFixed(1)},${Yg(v).toFixed(1)}`).reverse().join('L')}Z" fill="${FM[k].c}" fill-opacity=".9"/>`;base=top});
+ let pm=0;for(let i=0;i<N;i++)pm=Math.max(pm,cv(A.cap,i),cv(D.ptf[i],i),cv(D.smf[i]||0,i),cv(res[i].price,i));
+ const pst=nice(pm*1.05/(small?2:5)),pmax=Math.ceil(pm*1.05/pst)*pst,p0=mt+h1+gp,Yp=v=>p0+h2-Math.max(0,Math.min(v,pmax))/pmax*h2;
+ for(let p=0;p<=pmax+1e-9;p+=pst)s+=`<line x1="${ml}" x2="${W-mr}" y1="${Yp(p)}" y2="${Yp(p)}" stroke="rgba(255,255,255,.13)" stroke-dasharray="3 4"/><text x="${ml-6}" y="${Yp(p)+4}" text-anchor="end">${SYM[CUR]}${f0(p)}</text>`;
+ const segs=(arr,st,w,da)=>{let d='',pen=false;arr.forEach((v,i)=>{if(v==null){pen=false;return}d+=`${pen?'L':'M'}${X(i).toFixed(1)},${Yp(cv(v,i)).toFixed(1)}`;pen=true});return `<path d="${d}" fill="none" stroke="${st}" stroke-width="${w}"${da?` stroke-dasharray="${da}"`:''}/>`};
+ s+=segs(oth(),'var(--ssp)',1.1,'2 3')+segs(res.map(r=>r.price),'#fff',1.6,'5 3')+segs(obs(),'var(--obs)',2.2);
+ for(let d=0;d<7;d++){const x=X(d*24);s+=`<line x1="${x}" x2="${x}" y1="${mt}" y2="${H-mb}" stroke="rgba(255,255,255,.2)"/><text x="${X(d*24+12)}" y="${H-6}" text-anchor="middle">${small?DAYS[d].split(' ')[1]:DAYS[d]}</text>`}
+ const cx=X(cur);s+=`<line x1="${cx}" x2="${cx}" y1="${mt}" y2="${H-mb}" stroke="#fff" stroke-width="1.5"/><circle cx="${cx}" cy="${Yp(cv(obs()[cur]==null?res[cur].price:obs()[cur],cur))}" r="4.5" fill="var(--obs)" stroke="#1f2150" stroke-width="2"/>`;
+ ws.innerHTML=s;wsGeo={ml,mr,W};
+}
+new ResizeObserver(drawWeek).observe(ws);
+let drag=false;const pick=e=>{if(!wsGeo)return;const b=ws.getBoundingClientRect();go(Math.round(Math.max(0,Math.min(1,(e.clientX-b.left-wsGeo.ml)/(wsGeo.W-wsGeo.ml-wsGeo.mr)))*(N-1)))};
+ws.addEventListener('pointerdown',e=>{drag=true;pick(e)});ws.addEventListener('pointermove',e=>{if(drag)pick(e)});window.addEventListener('pointerup',()=>drag=false);
+function headline(){
+ const cnt={};res.forEach(r=>cnt[r.marg]=(cnt[r.marg]||0)+1);const st=stats(res,obs());
+ const dam=(cnt.dam||0)+(cnt.damx||0),nb=(cnt.imports||0)+(cnt.exports||0);
+ $('title').textContent=`Gas set Türkiye's modelled price in ${cnt.gas||0} of 168 hours, imported coal in ${cnt.coal||0} and dam hydro in ${dam}; Bulgaria and Greece ${nb?'in '+nb:'in none'}. The model tracks the ${TN[TGT]} within ${SYM[CUR]}${f0(st.mae)} a MWh on average.`;
+ $('cnote').textContent='Blocks are each source’s output or available capacity this hour at its marginal cost, cheapest first. Faded blocks lie beyond the clearing point.';
+ $('barnote').textContent='Real-time output this hour, GW (EPİAŞ).';
+}
+const AS=[
+ ['gasTl','BOTAŞ gas tariff for power plants','TL/Sm³','BOTAŞ, December 2026, all tiers (unchanged since 4 April 2026)','t-src'],
+ ['gasKwh','Gas energy content','kWh/Sm³','BOTAŞ billing basis, 9,155 kcal/Sm³ gross','t-src'],
+ ['gasEffBest','Best gas plant efficiency, gross','%','Newest CCGTs, about 61% net LHV','t-est'],
+ ['gasEffWorst','Worst gas plant efficiency, gross','%','Old CCGTs and gas engines at part load','t-est'],
+ ['gasVom','Gas variable O&M','TL/MWh','About €2/MWh','t-est'],
+ ['gasBid','Gas plants bid at','× cost','Fitted: share of full BOTAŞ-tariff cost that gas plants offer at','t-fit'],
+ ['gasMust','Gas must-run (CHP, industrial)','GW','Fitted; gas never fell below about 1.9 GW all week','t-fit'],
+ ['api2','Imported coal, API2 benchmark','$/t','ICE API2 front months, 30 Nov to 7 Dec ($131.80 to $136.40)','t-est'],
+ ['freight','Turkish delivered coal vs API2','$/t','Fitted: Turkish plants buy Russian, Colombian and South African coal below the Rotterdam benchmark','t-fit'],
+ ['coalKcal','Coal energy content','kcal/kg','API2 basis (6,000 NAR)','t-src'],
+ ['coalEffBest','Best imported-coal efficiency','%','Supercritical units','t-est'],
+ ['coalEffWorst','Worst imported-coal efficiency','%','Older subcritical units','t-est'],
+ ['coalVom','Coal variable O&M','TL/MWh','About €3/MWh','t-est'],
+ ['lignite','Lignite and local coal variable cost','TL/MWh','Mine-mouth fuel cost; no public price','t-est'],
+ ['co2','Carbon price','€/t','Türkiye ETS pilot 2026: reporting only, no surrender obligation. Set to an EU price to test a CBAM-style cost.','t-src'],
+ ['oil','Fuel oil and other thermal','TL/MWh','Tiny volumes','t-est'],
+ ['damWV','Dam hydro water value','× gas cost','Fitted: dam output above the day’s base flow offers at this share of a mid-fleet gas plant’s cost','t-fit'],
+ ['damSpread','Water-value spread across dams','±share','Three tranches of dam output, cheaper to dearer','t-est'],
+ ['damSpare','Unused dam capacity priced at','× gas cost','Available but unscheduled reservoir capacity','t-est'],
+ ['tradeK','Link capacity that trades on price','× published','1 = Bulgaria and Greece links up to their published capacity (BG 432 in / 334 out, GR 216 in / 166 out MW)','t-src'],
+ ['spread','Cross-border trading spread','TL/MWh','Capacity auction cost, losses and risk','t-est'],
+ ['cap','Day-ahead price cap','TL/MWh','EPDK maximum price limit, from 4 April 2026','t-src']];
+function buildA(){
+ const avg=(k,j)=>{const a=D.eak&&D.eak[k];if(!a)return 'n/a';let s=0;for(let i=j*24;i<j*24+24;i++)s+=a[i]||0;return f1(s/24/1000)};
+ $('dtab').tBodies[0].innerHTML=DAYS.map((d,j)=>`<tr><td>${d}</td><td class="n">${D.fx.EURTRY[j].toFixed(2)}<span class="tag t-src">TCMB</span></td><td class="n">${D.fx.USDTRY[j].toFixed(2)}<span class="tag t-src">TCMB</span></td><td class="n">${avg('gas',j)}<span class="tag t-obs">EAK</span></td><td class="n">${avg('coal',j)}<span class="tag t-obs">EAK</span></td><td class="n">${avg('lignite',j)}<span class="tag t-obs">EAK</span></td></tr>`).join('');
+ $('atab').tBodies[0].innerHTML=AS.map(([k,l,u,n,t])=>`<tr><td>${l}<span class="tag ${t}">${t==='t-src'?'sourced':t==='t-fit'?'fitted':'guess'}</span></td><td class="n"><input id="a_${k}" type="number" step="any" value="${A[k]}" aria-label="${l}"> ${u}</td><td>${esc(n)}</td></tr>`).join('');
+ ['gas','coal','lignite'].forEach(k=>$('v_'+k).value=A.availAdj[k]);
+}
+$('atab').addEventListener('input',e=>{const t=e.target;if(t.tagName!=='INPUT'||t.value==='')return;const v=parseFloat(t.value);if(!isFinite(v))return;A[t.id.slice(2)]=v;refresh()});
+document.querySelector('.inl').addEventListener('input',e=>{const t=e.target;if(!t.dataset.av)return;const v=parseFloat(t.value);if(!isFinite(v))return;A.availAdj[t.dataset.av]=v*1;refresh()});
+const seg=(id,attr,fn)=>$(id).addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;fn(b.dataset[attr]);syncSegs();leg1();leg2();refresh()});
+seg('tseg','t',v=>TGT=v);seg('sseg','s',v=>A.sched=v);seg('cseg','c',v=>A.trade=v==='1');seg('xseg','x',v=>CUR=v);
+const press=(id,f)=>[...$(id).children].forEach(c=>c.setAttribute('aria-pressed',f(c)));
+function syncSegs(){press('tseg',c=>c.dataset.t===TGT);press('sseg',c=>c.dataset.s===A.sched);press('cseg',c=>(c.dataset.c==='1')===!!A.trade);press('xseg',c=>c.dataset.x===CUR)}
+$('reset').addEventListener('click',()=>{A=clone(DEF);buildA();syncSegs();refresh()});
+function render(){
+ $('hr').value=cur;$('hlbl').textContent=hl(cur);
+ [...$('days').children].forEach((b,j)=>b.setAttribute('aria-pressed',j===Math.floor(cur/24)));
+ $('ctitle').textContent=`Supply and demand, ${hl(cur)}`;
+ kpis();bars();links();drawCurve();drawWeek();
+}
+function go(i){cur=Math.max(0,Math.min(N-1,i));render()}
+function refresh(){res=ALL(A);headline();fits();render()}
+$('hr').addEventListener('input',e=>go(+e.target.value));
+$('prev').addEventListener('click',()=>go(cur-1));$('next').addEventListener('click',()=>go(cur+1));
+const IPLAY='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13a1 1 0 0 0 1.5.86l10.4-6.5a1 1 0 0 0 0-1.72L9.5 4.64A1 1 0 0 0 8 5.5z"/></svg>',IPAUSE='<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="5" width="4.2" height="14" rx="1.2"/><rect x="13.8" y="5" width="4.2" height="14" rx="1.2"/></svg>';const setPlay=on=>{const b=$('play');b.innerHTML=on?IPAUSE:IPLAY;b.setAttribute('aria-label',on?'Pause':'Play');b.title=on?'Pause':'Play';b.setAttribute('aria-pressed',on)};
+$('play').addEventListener('click',()=>{if(timer){clearInterval(timer);timer=null;setPlay(false)}else{timer=setInterval(()=>go((cur+1)%N),450);setPlay(true)}});
+document.addEventListener('keydown',e=>{if(e.target.tagName==='INPUT')return;if(e.key==='ArrowLeft')go(cur-1);if(e.key==='ArrowRight')go(cur+1)});
+$('nbfind').innerHTML="<h3>Do neighbours set T\u00fcrkiye's price? No, unlike in the UK.</h3>\n<ul>\n <li><b>The links are tiny.</b> Published capacity to Bulgaria and Greece is about 650 MW in and 500 MW out, against 32 to 56 GW of demand. Net exports over all borders averaged 464 MW, 1.1% of consumption. GB's continental links total about 9 GW against roughly 30 GW of demand.</li>\n <li><b>The prices are far apart and never cross.</b> PTF averaged \u20ac53/MWh. Energy-Charts shows Bulgaria at \u20ac363 and Greece at \u20ac262 on average, and Bulgaria was above PTF in all 168 hours. With that gap, the links simply run flat out towards Europe. They shift demand slightly but never set the Turkish price.</li>\n <li><b>Letting the links trade on price barely changes the fit:</b> 330 TL with links at actual flows, 325 with trading. In the UK the same change cut the error by half. A what-if with Bulgaria and Greece links 10 times larger pulls Turkish prices towards Europe and worsens the fit to 598.</li>\n <li><b>What anchors PTF instead</b> is domestic: the regulated BOTA\u015e gas tariff, imported-coal costs, reservoir hydro's water value and the 4,500 TL cap.</li>\n <li><b>One inconsistency to flag.</b> EP\u0130A\u015e's explicit auctions sold only 0 to 130 MW of T\u00fcrkiye-to-Bulgaria capacity, at 150 to 470 TL/MWh (\u20ac3 to \u20ac8). That is far below the \u20ac300 price gap Energy-Charts implies. Either exports were held back administratively, or the Bulgarian and Greek prices for this week need a second source. The conclusion holds either way, because the links are too small to matter.</li>\n</ul>\n";
+buildA();syncSegs();leg1();leg2();refresh();
+const navA=[...document.querySelectorAll('.nav a')];const secs=navA.map(a=>document.getElementById(a.getAttribute('href').slice(1)));
+const spy=()=>{let k=0;secs.forEach((e,j)=>{if(e&&e.getBoundingClientRect().top<window.innerHeight*0.35)k=j});navA.forEach((a,j)=>a.setAttribute('aria-current',j===k))};
+window.addEventListener('scroll',spy,{passive:true});spy();
+}
+
+</script>
+</body>
+</html>

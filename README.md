@@ -1,0 +1,92 @@
+# Türkiye electricity price formation
+
+An hour-by-hour view of how Türkiye's day-ahead electricity price (PTF) formed over one week, 1 to 7 December 2026 (TRT, UTC+3). For each of the 168 hours the dashboard draws a merit-order supply curve, stacked by fuel, against demand. It compares the modelled clearing price with the actual PTF, or with the balancing-market SMF. Gas, coal, carbon, availability and the other inputs can be edited on the page. Prices show in TRY, EUR or USD.
+
+Open `docs/index.html` in a browser. It is a single self-contained file with the data inlined. It is a companion to [uk-electricity-price-formation](https://github.com/ozgurbozcaga/uk-electricity-price-formation) and reuses its code and design.
+
+## Headline result
+
+- The default model explains hourly PTF within **325 TL/MWh on average (about €6)**, with a correlation of 0.84. A flat line at the weekly mean (2,946 TL) scores 604. Fitted on six days and scored on the seventh, for every day, the error is 347.
+- Gas set the modelled price in 63 hours, dam hydro (scheduled or spare) in 63, and imported coal in 42. When gas ran above 6 GW, PTF averaged 3,596 TL, close to the cost of a gas plant on the BOTAŞ tariff. Otherwise it averaged 2,584.
+- **Neighbouring markets do not set the Turkish price, unlike in the UK.** Bulgaria and Greece links are about 650 MW in and 500 MW out, against 32 to 56 GW of demand. Net exports averaged 464 MW, 1.1% of consumption. Bulgarian (€363) and Greek (€262) day-ahead prices sat far above PTF (€53) all week. Letting the links trade on price moves the error from 330 to 325 TL. In the UK model the same change halved the error.
+
+| Version | MAE vs PTF (TL) | r | MAE vs SMF (TL) | r |
+|---|---:|---:|---:|---:|
+| Real-time output, links at actual flows | 378 | 0.76 | 761 | 0.58 |
+| KGÜP day-ahead plan, links at actual flows | 330 | 0.83 | 737 | 0.67 |
+| **KGÜP, links trade on neighbour prices (default)** | **325** | **0.84** | 703 | 0.70 |
+| What-if: Bulgaria and Greece links 10× larger | 598 | 0.89 | 744 | 0.75 |
+| Dam hydro as a price-taker | 338 | 0.81 | 724 | 0.69 |
+
+The figures come from `node scripts/fit.js`. Run `node scripts/calibrate.js` for the grid search and leave-one-day-out check.
+
+## Method
+
+- **Must-run supply.** Wind, solar, run-of-river, geothermal and biomass enter at their output, at zero cost. By default that output is the final day-ahead production plan (KGÜP); real-time output is an option.
+- **Thermal plant.** Lignite, imported coal and gas enter at the higher of available capacity (EAK) and output.
+- **Gas.** BOTAŞ power tariff of 18 TL/Sm³, which is 1,692 TL/MWh at the tariff's 10.64 kWh/Sm³ basis. Efficiency ramps from 55% to 40% gross across four blocks. A fitted 3 GW runs regardless of price (cogeneration and industrial sites). The rest bids at a fitted 95% of full cost.
+- **Imported coal.** API2 less a fitted $30/t, at 6,000 kcal/kg and 41% to 34% efficiency. Lignite is a guessed 1,600 TL/MWh.
+- **Dam hydro.** The day's lowest scheduled output is base flow. Output above it bids a fitted water value of 70% of a mid-fleet gas plant's cost, in three tranches. Unused available reservoir capacity offers at gas cost.
+- **Neighbours.** Bulgaria and Greece offer imports at their price plus 300 TL, and bid for exports at it less 300 TL, up to published line capacity. Other borders (Georgia, Nakhchivan, Iraq, Syria) stay at their actual net flow.
+- **Demand and cap.** Demand is real-time consumption, price-inelastic. The price is capped at EPDK's 4,500 TL/MWh.
+- **Carbon.** Zero by default. The TR ETS pilot has no surrender obligation in 2026. The value is editable.
+
+## Data sources
+
+| Input | Source |
+|---|---|
+| PTF (day-ahead MCP), SMF | EPİAŞ Transparency, `electricity-service/v1/markets/dam/data/mcp`, `markets/bpm/data/system-marginal-price` |
+| Real-time generation by fuel, net import/export | `generation/data/realtime-generation` |
+| KGÜP (final day-ahead production plan) | `generation/data/dpp`, region TR1 |
+| EAK (available installed capacity) | `generation/data/aic`, region TR1 |
+| Consumption | `consumption/data/realtime-consumption` |
+| Line capacities, cross-border capacity auctions | `transmission/data/line-capacities`, `transmission/data/capacity-demand` |
+| Spot gas reference price (GRF) | `natural-gas-service/v1/markets/sgp/data/daily-reference-price` (context: 25,675 to 27,685 TL per 1,000 Sm³) |
+| Gas tariff for power plants | BOTAŞ tariff from 4 April 2026, unchanged in December 2026 |
+| EUR/TRY, USD/TRY | TCMB indicative rates (forex selling) |
+| Bulgaria and Greece day-ahead | Energy-Charts API (Fraunhofer ISE) |
+| API2 coal | TheCoalHub chart captions: $136.40 (Dec-26, 30 Nov), $131.80 (Jan-27, 7 Dec). The weekly $134 is a guess. |
+| Price cap | EPDK decision of 3 April 2026 (4,500 TL/MWh) |
+
+## Getting EPİAŞ data
+
+EPİAŞ's data, on the website and through the API, needs a free account. Register at giris.epias.com.tr. The API swaps your username and password for a TGT token (valid about two hours), which goes in a `TGT` header on each call. `scripts/fetch_epias.mjs` does this for any week:
+
+```
+EPIAS_USER=... EPIAS_PASS=... node scripts/fetch_epias.mjs 2026-12-01 2026-12-07
+```
+
+The data in this repo was pulled with the same endpoints from a signed-in browser session. The script has not yet been run end to end.
+
+## Limits
+
+- The parameters are fitted on one week and are indicative.
+- There are no minimum-stable-generation or start-up constraints. That is why the model misses the very low prices early on 7 December (350 to 600 TL), when coal stayed on through a windy, low-demand night.
+- EPİAŞ publishes allocated cross-border capacity, not physical flows by border. Türkiye-to-Bulgaria capacity sold at only €3 to €8/MWh, which is hard to square with the €300 price gap in the Energy-Charts data. Either exports were held back administratively, or the Bulgarian and Greek prices need a second source. The neighbour conclusion holds either way.
+- No nuclear output or plan was reported for Akkuyu this week.
+- KGÜP and EAK cover licensed plants. Unlicensed solar appears as lower consumption.
+
+## Repository layout
+
+```
+docs/index.html                         dashboard (self-contained)
+model/model.js                          merit-order and clearing model
+model/app.js                            dashboard logic
+model/template.html                     dashboard template (styles and layout from the UK version)
+model/_nbfind.html                      neighbour finding text
+data/raw/                               inputs as pulled
+data/processed/hourly_2026-12-01_07.json  hourly inputs used by the model
+scripts/build_data.py                   raw -> processed
+scripts/build_html.py                   processed + model + app + template -> docs/index.html
+scripts/fit.js                          fit statistics
+scripts/calibrate.js                    grid search and leave-one-day-out validation
+scripts/fetch_epias.mjs                 pull EPİAŞ inputs for another week with your account
+```
+
+Rebuild, from the repo root:
+
+```
+python3 scripts/build_data.py && python3 scripts/build_html.py && node scripts/fit.js
+```
+
+Energy-Charts prices are provided for private and internal use. Check their licence terms before any commercial use.
